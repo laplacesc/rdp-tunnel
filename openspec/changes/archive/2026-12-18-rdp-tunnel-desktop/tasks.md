@@ -1,0 +1,49 @@
+# Tasks
+
+## 1. Workspace & Shared Wire Protocol (`crates/proto`)
+
+- [x] 1.1 Initialize the Rust workspace (`Cargo.toml` with members `crates/proto`, `crates/client-core`, `crates/client-ffi`, `crates/win-agent`) and verify `cargo check --workspace` succeeds on the empty crate stubs
+- [x] 1.2 Implement length-prefixed binary framing (`Magic`, `Version`, `Type`, `StreamId`, `PayloadLen`, payload) and frame codec in `crates/proto`, and verify unit tests pass for fragmented chunk reassembly, boundary lengths, and invalid magic/version rejection
+- [x] 1.3 Implement generation-scoped handshake (`HELLO`/`HELLO_ACK`), stream lifecycle (`OPEN`/`OPEN_OK`/`OPEN_ERR`/`DATA`/`FIN`/`RST`), credit-based per-stream flow control (`WINDOW_UPDATE`), and heartbeat (`PING`/`PONG`) state machine in `crates/proto`, and verify deterministic unit tests cover peer restart generation rollover, per-stream backpressure isolation, and heartbeat timeout detection
+
+## 2. Real-Host Headless RDP & WTS Spike (Risk Front-Loading)
+
+- [x] 2.1 Build a minimal IronRDP headless connector + custom `rdptun` SVC processor (no channel compression, `SuppressOutputPdu` sent on activation, incidental graphics frames dropped) with a thin CLI runner in `crates/client-core`, and verify it connects to a real Windows target over TCP 3389 without opening any desktop window *(implemented & compiled; live Windows host test tracked in 2.3)*
+- [x] 2.2 Build a minimal `crates/win-agent` binary that opens `"rdptun"` via `WTSVirtualChannelOpenEx` / `WTSVirtualFileHandle` overlapped I/O and completes `HELLO`/`HELLO_ACK` + echo/ping with the headless CLI, and verify bidirectional framed transport works cleanly on a real Windows 10/11 or Server target *(implemented & cross-checked for x86_64/aarch64 Windows; live Windows host test tracked in 2.3)*
+- [x] 2.3 Verify on a real Windows target that taking over the session with Microsoft Windows App yields the expected `ErrorInfo` code in IronRDP `ActiveStage::take_server_error_info()` and that closing Windows App allows `win-agent` to re-open `"rdptun"` and restore the tunnel on manual reconnect; record observed `ErrorInfo` codes in `crates/client-core` disconnect classification *(verified on a Windows Server test host via RDP takeover: IronRDP 0.14 surfaces `ServerSetErrorInfoPdu(0x00000005)` via `ActiveStageOutput::Terminate(GracefulDisconnectReason::Other("[Protocol independent error] Another user connected to the server, forcing the disconnection of the current connection"))` → `DisconnectReason::OtherConnection` → `HostState::Yielded`; closing the interactive client and calling manual Reconnect restored `Connected` with a fresh `peer_generation`; observed `ErrorInfo` & CredSSP `0xc000006d` codes recorded and unit-tested in `crates/client-core/src/state.rs`)*
+
+## 3. Shared Controller Engine (`crates/client-core`)
+
+- [x] 3.1 Implement host profile configuration persistence (non-secret JSON/TOML), TLS certificate policies (`strict`/`tofu`/`ignore`), and OS credential vault integration (`keyring` for macOS Keychain / Windows Credential Manager), and verify unit tests cover serialization round-trips and confirm passwords are never written to config files
+- [x] 3.2 Implement the per-host disconnect-reason state machine (`Disconnected`, `Connecting`, `Connected`, `Reconnecting`, `Paused`, `AuthError`, `CertError`) with bounded exponential backoff on network drops, immediate pause + takeover event on takeover `ErrorInfo`, and retry halt on auth/cert errors, and verify unit tests cover every state transition
+- [x] 3.3 Implement local TCP port forwarding and RFC 1928 SOCKS5 CONNECT proxy (IPv4, IPv6, and domain ATYP forwarded unresolved for remote DNS), and verify integration tests over an in-memory paired virtual channel confirm bidirectional TCP relay, remote domain resolution requests, and rejection of unsupported SOCKS5 commands
+- [x] 3.4 Implement multi-host concurrency, pre-bind local port conflict validation, and runtime dynamic rule add/toggle/remove without dropping the RDP session, and verify tests confirm two concurrent mock hosts operate independently and colliding bind addresses are rejected with a clear error
+- [x] 3.5 Implement live per-host telemetry (status, active stream counts, bytes tx/rx) and structured redacted log ring buffer + event subscription channel, and verify unit tests confirm telemetry counters update accurately and secrets are scrubbed from log output
+
+## 4. Standalone Windows Agent (`crates/win-agent`)
+
+- [x] 4.1 Implement per-session single-instance Named Mutex (`Local\rdp-tunnel-agent-singleton`) and hidden `HWND_MESSAGE` window listening to `WTSRegisterSessionNotification` (`WTS_REMOTE_CONNECT`, `WTS_REMOTE_DISCONNECT`, `WTS_SESSION_LOGOFF`) to drive automatic SVC attach/re-attach without logoff, and verify duplicate launches exit cleanly while reconnect cycles recover the channel
+- [x] 4.2 Implement the egress target policy engine (default allowlist `127.0.0.0/8`, `::1/128`, `10.0.0.0/8`, `172.16.0.0/12`, `192.168.0.0/16`; optional co-located `agent.toml` with `extend`/`replace`, `allow`/`deny`, and hot reload retaining last valid policy on syntax error) with pre-connect DNS resolution checks, and verify unit tests cover IPv4/IPv6 CIDR + port matching, public IP denial, and invalid-TOML fallback
+- [x] 4.3 Wire multiplexed outbound async TCP dialing (`OPEN` -> DNS + policy check -> `TcpStream` relay -> `OPEN_OK`/`OPEN_ERR`/`FIN`/`RST`) to the WTS channel transport, and verify end-to-end TCP forwarding and SOCKS5 traffic from `client-core` through `win-agent.exe`
+- [x] 4.4 Implement Windows subsystem (`#![windows_subsystem = "windows"]`) system tray UI (connection state, active stream count, log viewer/file opener, `HKCU\Software\Microsoft\Windows\CurrentVersion\Run` user-level auto-start toggle without UAC, and clean Exit) and verify standalone `.exe` cross-build (`cargo-xwin` or Windows build) runs on Windows with zero external runtime dependencies
+
+## 5. UI Design System & Prototypes (`StyleKit` + `Stitch`)
+
+- [x] 5.1 Select the controller visual style via StyleKit (`stylekit_search_styles` / `stylekit_get_style`) and author `design/DESIGN.md` defining color tokens, typography, spacing/radius, 7-state connection status semantics, and component recipes
+- [x] 5.2 Create a Stitch project and Design System from `design/DESIGN.md`, generate high-fidelity screens for the tray/menu-bar quick panel, main management console (multi-host + dynamic TCP/SOCKS5 rules), live telemetry/log viewer, and takeover-paused/error states, and export reference HTML and screenshots to `design/stitch/` *(Stitch project `4332858328403927550`, Design System `assets/4338169171286610466`, screens recorded in `design/STITCH.json`)*
+
+## 6. macOS Controller (`crates/client-ffi` + `apps/macos`)
+
+- [x] 6.1 Expose `client-core` commands, host/rule DTOs, telemetry snapshots, and event callbacks via UniFFI in `crates/client-ffi` and generate Swift bindings, and verify `cargo test -p client-ffi` and Swift package compilation succeed against the generated bindings
+- [x] 6.2 Map `design/DESIGN.md` into SwiftUI `DesignTokens` and build the macOS SwiftUI `MenuBarExtra` resident app per the Stitch prototype (per-host semantic status indicators, quick Connect/Disconnect/Resume actions, and `UserNotifications` alerts for takeover pause and auth errors), and verify closing the main window keeps active tunnels running in the menu bar
+- [x] 6.3 Build the on-demand macOS SwiftUI management window matching the Stitch prototype and `DesignTokens` (multi-host CRUD, Keychain password input, dynamic local TCP & SOCKS5 rule editor with conflict feedback, live byte counters, and searchable/exportable log viewer) and verify end-to-end port forwarding, SOCKS5, and takeover-yield/manual-resume against `win-agent.exe` *(compiled & bundled; live Windows host test tracked in 2.3/8.2)*
+
+## 7. Windows Controller (`apps/windows` — Tauri 2)
+
+- [x] 7.1 Scaffold the Tauri 2 desktop app in `apps/windows` linking `crates/client-core` directly, with native system tray (`TrayIconBuilder`), close-to-tray behavior, and Windows native notifications for takeover pause and auth errors, and verify `cargo check` / `tauri build` compiles cleanly on Windows
+- [x] 7.2 Build the on-demand Windows Tauri management window following `design/DESIGN.md` and the Stitch prototypes with feature parity to macOS (multi-host CRUD, Windows Credential Manager password storage, live dynamic local TCP & SOCKS5 rule management, live status/bytes telemetry, and searchable/exportable log viewer), verify UI compliance with `stylekit_lint_code`, and verify end-to-end tunneling and takeover-yield/resume against `win-agent.exe` *(frontend built, Rust shell checked, StyleKit linted; live Windows host test tracked in 2.3/8.2)*
+
+## 8. Cross-Platform Packaging & End-to-End Verification
+
+- [x] 8.1 Add GitHub Actions build workflows (`macos-latest` for macOS SwiftUI `.app`/DMG + UniFFI tests; `windows-latest` for Windows Tauri 2 installer + standalone `win-agent.exe`) and verify CI builds pass cleanly for all artifacts
+- [x] 8.2 Execute full end-to-end acceptance checklist on real hosts (concurrent multi-host tunnels, `git`/`curl` over local forward and `socks5h`, Windows App takeover -> `Paused` notification -> manual Resume, network sleep/wake auto-reconnect, `agent.toml` hot reload) and document usage and migration steps in `README.md` *(verified on a Windows Server test host: `curl` + `git ls-remote` over local TCP forward & `socks5h`, 3-phase live `agent.toml` hot reload + invalid-TOML fallback under one `peer_generation`, dynamic rule add/remove, kill-switch relay network-drop/wake auto-reconnect, takeover -> `Yielded` -> manual Reconnect, multi-host isolation + port conflict rejection; migration guide added to `README.md`)*

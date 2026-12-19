@@ -1,0 +1,61 @@
+name: CI & Release Build
+
+on:
+  push:
+    branches: [main]
+    tags: ["v*"]
+  pull_request:
+
+jobs:
+  rust-core:
+    name: Rust Core Tests (proto, client-core, client-ffi, win-agent)
+    runs-on: macos-15
+    steps:
+      - uses: actions/checkout@v4
+      - uses: dtolnay/rust-toolchain@stable
+      - run: cargo test --workspace --exclude win-agent
+      - run: cargo test -p win-agent
+
+  macos-app:
+    name: macOS Native SwiftUI App (.app)
+    runs-on: macos-15
+    steps:
+      - uses: actions/checkout@v4
+      - uses: dtolnay/rust-toolchain@stable
+      - name: Build client-ffi + UniFFI Swift bindings + SwiftUI .app
+        run: ./scripts/build-macos-app.sh release
+      - uses: actions/upload-artifact@v4
+        with:
+          name: rdp-tunnel-macos-app
+          path: dist/RdpTunnelDesktop.app
+
+  windows-agent-and-app:
+    name: Windows Agent (x64 & ARM64) + Tauri 2 Desktop App
+    runs-on: windows-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: dtolnay/rust-toolchain@stable
+        with:
+          targets: x86_64-pc-windows-msvc,aarch64-pc-windows-msvc
+      - uses: actions/setup-node@v4
+        with:
+          node-version: "22"
+      - name: Build win-agent (x86_64)
+        run: cargo build -p win-agent --release --target x86_64-pc-windows-msvc
+      - name: Build win-agent (aarch64)
+        run: cargo build -p win-agent --release --target aarch64-pc-windows-msvc
+      - name: Run win-agent tests
+        run: cargo test -p win-agent
+      - name: Build Windows Tauri frontend
+        working-directory: apps/windows
+        run: npm ci && npm run build
+      - name: Build Windows Tauri desktop binary
+        working-directory: apps/windows/src-tauri
+        run: cargo build --release
+      - uses: actions/upload-artifact@v4
+        with:
+          name: win-agent-binaries
+          path: |
+            target/x86_64-pc-windows-msvc/release/win-agent.exe
+            target/aarch64-pc-windows-msvc/release/win-agent.exe
+            apps/windows/src-tauri/target/release/rdp-tunnel-windows.exe

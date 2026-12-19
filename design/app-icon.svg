@@ -1,0 +1,109 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1024 1024" width="1024" height="1024">
+  <defs>
+    <!-- Machined graphite/obsidian base vertical luminance gradient -->
+    <linearGradient id="baseGrad" x1="0" y1="0" x2="0" y2="1">
+      <stop offset="0%" stop-color="#2c2c2e"/>
+      <stop offset="100%" stop-color="#1c1c1e"/>
+    </linearGradient>
+
+    <!-- Recessed inner cavity gradient -->
+    <radialGradient id="cavityGrad" cx="50%" cy="50%" r="55%">
+      <stop offset="0%" stop-color="#0d0d0f"/>
+      <stop offset="70%" stop-color="#141416"/>
+      <stop offset="100%" stop-color="#1c1c1e"/>
+    </radialGradient>
+
+    <!-- Top inner specular rim -->
+    <linearGradient id="rimGrad" x1="0" y1="0" x2="0" y2="1">
+      <stop offset="0%" stop-color="rgba(255,255,255,0.22)"/>
+      <stop offset="25%" stop-color="rgba(255,255,255,0.05)"/>
+      <stop offset="100%" stop-color="rgba(255,255,255,0.0)"/>
+    </linearGradient>
+
+    <!-- Arch bevel gradients -->
+    <linearGradient id="arch1Grad" x1="0" y1="0" x2="0" y2="1">
+      <stop offset="0%" stop-color="#3a3a3c"/>
+      <stop offset="100%" stop-color="#242426"/>
+    </linearGradient>
+    <linearGradient id="arch2Grad" x1="0" y1="0" x2="0" y2="1">
+      <stop offset="0%" stop-color="#303033"/>
+      <stop offset="100%" stop-color="#1c1c1e"/>
+    </linearGradient>
+    <linearGradient id="arch3Grad" x1="0" y1="0" x2="0" y2="1">
+      <stop offset="0%" stop-color="#262629"/>
+      <stop offset="100%" stop-color="#141416"/>
+    </linearGradient>
+
+    <!-- System Blue conduit beam gradient -->
+    <linearGradient id="beamGrad" x1="0" y1="0" x2="1" y2="0">
+      <stop offset="0%" stop-color="#0a84ff"/>
+      <stop offset="50%" stop-color="#409cff"/>
+      <stop offset="100%" stop-color="#0a84ff"/>
+    </linearGradient>
+
+    <!-- Subtle blue ambient glow behind conduit -->
+    <radialGradient id="blueGlow" cx="50%" cy="50%" r="50%">
+      <stop offset="0%" stop-color="#0a84ff" stop-opacity="0.35"/>
+      <stop offset="55%" stop-color="#0a84ff" stop-opacity="0.08"/>
+      <stop offset="100%" stop-color="#0a84ff" stop-opacity="0"/>
+    </radialGradient>
+
+    <!-- Green status node glow -->
+    <radialGradient id="greenGlow" cx="50%" cy="50%" r="50%">
+      <stop offset="0%" stop-color="#30d158" stop-opacity="0.55"/>
+      <stop offset="100%" stop-color="#30d158" stop-opacity="0"/>
+    </radialGradient>
+
+    <!-- Drop shadow for macOS squircle -->
+    <filter id="squircleShadow" x="-10%" y="-10%" width="120%" height="125%">
+      <feDropShadow dx="0" dy="24" stdDeviation="28" flood-color="#000000" flood-opacity="0.65"/>
+    </filter>
+  </defs>
+
+  <!-- Standard macOS squircle silhouette (824x824 centered, rx=185, transparent outer canvas) -->
+  <g filter="url(#squircleShadow)">
+    <rect x="100" y="100" width="824" height="824" rx="185" ry="185" fill="url(#baseGrad)"/>
+  </g>
+
+  <!-- 1px top inner specular rim -->
+  <rect x="101" y="101" width="822" height="822" rx="184" ry="184" fill="none" stroke="url(#rimGrad)" stroke-width="2"/>
+
+  <!-- Layered Concentric Rounded-Square Perspective Tunnel Arches -->
+  <!-- Outer Arch (Layer 1) -->
+  <rect x="192" y="192" width="640" height="640" rx="136" ry="136" fill="url(#arch1Grad)" stroke="rgba(255,255,255,0.12)" stroke-width="2"/>
+
+  <!-- Middle Arch (Layer 2) -->
+  <rect x="268" y="268" width="488" height="488" rx="98" ry="98" fill="url(#arch2Grad)" stroke="rgba(255,255,255,0.10)" stroke-width="2"/>
+
+  <!-- Inner Arch (Layer 3) -->
+  <rect x="340" y="340" width="344" height="344" rx="68" ry="68" fill="url(#arch3Grad)" stroke="rgba(255,255,255,0.08)" stroke-width="2"/>
+
+  <!-- Deep Obsidian Cavity -->
+  <rect x="404" y="404" width="216" height="216" rx="44" ry="44" fill="url(#cavityGrad)" stroke="rgba(255,255,255,0.06)" stroke-width="1.5"/>
+
+  <!-- Ambient blue glow at center -->
+  <circle cx="512" cy="512" r="220" fill="url(#blueGlow)"/>
+
+  <!-- Bold Luminous System Blue Precision Bidirectional Conduit Core -->
+  <g>
+    <!-- Soft outer halo -->
+    <rect x="264" y="476" width="496" height="72" rx="36" fill="#0a84ff" opacity="0.22"/>
+    <!-- Core conduit bar -->
+    <rect x="284" y="488" width="456" height="48" rx="24" fill="url(#beamGrad)"/>
+    <!-- Crisp top specular highlight -->
+    <rect x="308" y="493" width="408" height="5" rx="2.5" fill="rgba(255,255,255,0.5)"/>
+
+    <!-- Bidirectional precision arrow heads -->
+    <path d="M 332 496 L 308 512 L 332 528" fill="none" stroke="#ffffff" stroke-width="7" stroke-linecap="round" stroke-linejoin="round"/>
+    <path d="M 692 496 L 716 512 L 692 528" fill="none" stroke="#ffffff" stroke-width="7" stroke-linecap="round" stroke-linejoin="round"/>
+
+    <!-- Center encryption node divider -->
+    <circle cx="512" cy="512" r="10" fill="#ffffff" opacity="0.95"/>
+  </g>
+
+  <!-- Crisp System Green Live Endpoint Status Dot -->
+  <g transform="translate(748, 276)">
+    <circle cx="0" cy="0" r="36" fill="url(#greenGlow)"/>
+    <circle cx="0" cy="0" r="18" fill="#30d158" stroke="#1c1c1e" stroke-width="5"/>
+  </g>
+</svg>

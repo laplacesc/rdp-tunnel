@@ -1,0 +1,10 @@
+{
+  "projectId": "4332858328403927550",
+  "designSystem": "assets/4338169171286610466",
+  "stylekitSlug": "macos-vibrancy",
+  "screens": {
+    "console": "42f321ba3150449e804eda21c61a9bab",
+    "popover": "452a4635a427435fb0b99a096849baa5",
+    "appIcon": "cd085bedc347484ba630f6af26c3c6b1"
+  }
+}
