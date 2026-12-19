@@ -531,7 +531,7 @@ dependencies = [
 
 [[package]]
 name = "client-core"
-version = "1.1.0"
+version = "1.1.1"
 dependencies = [
  "aes-gcm",
  "base64 0.23.1",
@@ -3503,7 +3503,7 @@ dependencies = [
 
 [[package]]
 name = "proto"
-version = "1.1.0"
+version = "1.1.1"
 dependencies = [
  "bytes",
  "thiserror 2.0.21",
@@ -3608,7 +3608,7 @@ dependencies = [
 
 [[package]]
 name = "rdp-tunnel-windows"
-version = "1.1.0"
+version = "1.1.1"
 dependencies = [
  "client-core",
  "serde",
