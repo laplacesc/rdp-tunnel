@@ -6,13 +6,12 @@ struct ConsoleView: View {
     @Environment(\.t) private var t
     @State private var showAddHostSheet = false
     @State private var editingHost: FfiHostProfile?
-    @State private var hostToDelete: FfiHostProfile?
     @State private var showAddRuleSheet = false
     @State private var editingRule: FfiForwardRule?
-    @State private var ruleToDelete: (hostId: String, rule: FfiForwardRule)?
     @State private var searchLogText = ""
     @State private var copiedLogs = false
     @State private var copyResetTask: Task<Void, Never>?
+    @State private var logExpanded = false
 
     var body: some View {
         NavigationSplitView {
@@ -25,7 +24,7 @@ struct ConsoleView: View {
             }
         }
         .frame(minWidth: 960, minHeight: 620)
-        .background(VibrancyTokens.bgDeep)
+        .background(DesignTokens.surfaceWindow)
         // Scene titles are captured once; this keeps the window title in step with language switches.
         .navigationTitle(t.consoleTitle)
         .sheet(isPresented: $showAddHostSheet) {
@@ -34,9 +33,13 @@ struct ConsoleView: View {
             }
         }
         .sheet(item: $editingHost) { host in
-            HostEditorSheet(existing: host) { profile, password in
-                store.upsertHost(profile, password: password, reportToBanner: false)
-            }
+            HostEditorSheet(
+                existing: host,
+                onSave: { profile, password in
+                    store.upsertHost(profile, password: password, reportToBanner: false)
+                },
+                onDelete: { store.deleteHost(hostId: host.id) }
+            )
         }
         .sheet(isPresented: $showAddRuleSheet) {
             if let host = store.selectedHost {
@@ -49,10 +52,16 @@ struct ConsoleView: View {
         }
         .sheet(item: $editingRule) { rule in
             if let host = store.selectedHost {
-                RuleEditorSheet(existing: rule) { editedRule in
-                    let updated = host.rules.map { $0.id == rule.id ? editedRule : $0 }
-                    return store.updateRules(hostId: host.id, rules: updated, reportToBanner: false)
-                }
+                RuleEditorSheet(
+                    existing: rule,
+                    onSave: { editedRule in
+                        let updated = host.rules.map { $0.id == rule.id ? editedRule : $0 }
+                        return store.updateRules(hostId: host.id, rules: updated, reportToBanner: false)
+                    },
+                    onDelete: {
+                        store.updateRules(hostId: host.id, rules: host.rules.filter { $0.id != rule.id })
+                    }
+                )
             }
         }
         .alert(
@@ -73,72 +82,27 @@ struct ConsoleView: View {
                 Text(t.certPromptMessage(prompt.endpoint, prompt.sha256, prompt.detail))
             }
         }
-        .alert(
-            t.deleteHostTitle,
-            isPresented: Binding(
-                get: { hostToDelete != nil },
-                set: { if !$0 { hostToDelete = nil } }
-            )
-        ) {
-            Button(t.delete, role: .destructive) {
-                if let host = hostToDelete {
-                    store.deleteHost(hostId: host.id)
-                    hostToDelete = nil
-                }
-            }
-            Button(t.cancel, role: .cancel) {
-                hostToDelete = nil
-            }
-        } message: {
-            if let host = hostToDelete {
-                Text(t.deleteHostMessage(host.name, "\(host.host):\(String(host.port))"))
-            }
-        }
-        .alert(
-            t.deleteRuleTitle,
-            isPresented: Binding(
-                get: { ruleToDelete != nil },
-                set: { if !$0 { ruleToDelete = nil } }
-            )
-        ) {
-            Button(t.delete, role: .destructive) {
-                if let target = ruleToDelete,
-                   let host = store.hosts.first(where: { $0.id == target.hostId }) {
-                    let updated = host.rules.filter { $0.id != target.rule.id }
-                    store.updateRules(hostId: host.id, rules: updated)
-                }
-                ruleToDelete = nil
-            }
-            Button(t.cancel, role: .cancel) {
-                ruleToDelete = nil
-            }
-        } message: {
-            if let target = ruleToDelete {
-                Text(t.deleteRuleMessage(target.rule.name, "\(target.rule.bindAddr):\(String(target.rule.bindPort))"))
-            }
-        }
     }
 
     private var sidebar: some View {
         VStack(spacing: 0) {
             HStack {
                 Text(t.hosts)
-                    .font(VibrancyTokens.serifSection)
-                    .foregroundStyle(VibrancyTokens.textPrimary)
+                    .font(DesignTokens.fontSection)
+                    .foregroundStyle(DesignTokens.textPrimary)
                 Spacer()
                 Button {
                     showAddHostSheet = true
                 } label: {
-                    Image(systemName: "plus")
+                    Label(t.addHost, systemImage: "plus")
                 }
                 .buttonStyle(.bordered)
                 .controlSize(.small)
-                .help(t.addRdpHost)
             }
             .padding(.horizontal, 14)
             .padding(.vertical, 12)
 
-            Divider().overlay(VibrancyTokens.hairline)
+            Divider().overlay(DesignTokens.strokeDivider)
 
             ScrollView {
                 LazyVStack(spacing: 4) {
@@ -149,9 +113,7 @@ struct ConsoleView: View {
                             host: host,
                             state: tel.state,
                             isSelected: isSelected,
-                            onSelect: { store.selectedHostId = host.id },
-                            onEdit: { editingHost = host },
-                            onDelete: { hostToDelete = host }
+                            onSelect: { store.selectedHostId = host.id }
                         )
                     }
                 }
@@ -159,13 +121,13 @@ struct ConsoleView: View {
                 .padding(.vertical, 10)
             }
 
-            Divider().overlay(VibrancyTokens.hairline)
+            Divider().overlay(DesignTokens.strokeDivider)
 
             VStack(alignment: .leading, spacing: 8) {
                 UiPrefsPickers()
                 Text("rdptun v1 · IronRDP")
                     .font(.system(size: 10.5, design: .monospaced))
-                    .foregroundStyle(VibrancyTokens.textTertiary)
+                    .foregroundStyle(DesignTokens.textTertiary)
             }
             .frame(maxWidth: .infinity, alignment: .leading)
             .padding(.horizontal, 14)
@@ -175,7 +137,7 @@ struct ConsoleView: View {
         .background {
             ZStack {
                 Rectangle().fill(.ultraThinMaterial)
-                VibrancyTokens.bgDeep.opacity(0.80)
+                DesignTokens.surfaceSidebar
             }
         }
     }
@@ -183,21 +145,21 @@ struct ConsoleView: View {
     private var emptyDetail: some View {
         VStack(spacing: 14) {
             Text("RDP Tunnel Desktop")
-                .font(VibrancyTokens.serifHeadline)
-                .foregroundStyle(VibrancyTokens.textPrimary)
+                .font(DesignTokens.fontTitle)
+                .foregroundStyle(DesignTokens.textPrimary)
             Text(t.emptyDetailBody)
                 .font(.system(size: 13))
-                .foregroundStyle(VibrancyTokens.textSecondary)
+                .foregroundStyle(DesignTokens.textSecondary)
                 .multilineTextAlignment(.center)
                 .frame(maxWidth: 420)
             Button(t.addWindowsHost) {
                 showAddHostSheet = true
             }
             .buttonStyle(.borderedProminent)
-            .tint(VibrancyTokens.systemBlue)
+            .tint(DesignTokens.accent)
         }
         .frame(maxWidth: .infinity, maxHeight: .infinity)
-        .background(VibrancyTokens.bgDeep)
+        .background(DesignTokens.surfaceWindow)
     }
 
     private func hostDetail(_ host: FfiHostProfile) -> some View {
@@ -211,29 +173,28 @@ struct ConsoleView: View {
             }
         }()
 
-        let filteredLogs = store.logs.filter { entry in
-            let hostMatches = entry.hostId == nil || entry.hostId == host.id
-            let textMatches = searchLogText.isEmpty || entry.message.localizedCaseInsensitiveContains(searchLogText)
-            return hostMatches && textMatches
-        }
+        let hostLogs = store.logs.filter { $0.hostId == nil || $0.hostId == host.id }
+        let filteredLogs = searchLogText.isEmpty
+            ? hostLogs
+            : hostLogs.filter { $0.message.localizedCaseInsensitiveContains(searchLogText) }
 
         return VStack(alignment: .leading, spacing: 16) {
             if let err = store.errorBanner {
                 HStack {
                     Image(systemName: "exclamationmark.triangle.fill")
-                        .foregroundStyle(VibrancyTokens.systemRed)
+                        .foregroundStyle(DesignTokens.roleDanger)
                     Text(err)
                         .font(.system(size: 12.5))
-                        .foregroundStyle(VibrancyTokens.textPrimary)
+                        .foregroundStyle(DesignTokens.textPrimary)
                     Spacer()
                     Button(t.dismiss) { store.errorBanner = nil }
                         .buttonStyle(.plain)
                         .font(.system(size: 11.5))
-                        .foregroundStyle(VibrancyTokens.textSecondary)
+                        .foregroundStyle(DesignTokens.textSecondary)
                 }
                 .padding(10)
-                .background(VibrancyTokens.systemRed.opacity(0.14))
-                .overlay(RoundedRectangle(cornerRadius: 8).stroke(VibrancyTokens.systemRed.opacity(0.35), lineWidth: 1))
+                .background(DesignTokens.roleDangerBg)
+                .overlay(RoundedRectangle(cornerRadius: 8).stroke(DesignTokens.roleDangerBorder, lineWidth: 1))
                 .clipShape(RoundedRectangle(cornerRadius: 8))
             }
 
@@ -242,14 +203,14 @@ struct ConsoleView: View {
                 VStack(alignment: .leading, spacing: 4) {
                     HStack(spacing: 10) {
                         Text(host.name)
-                            .font(VibrancyTokens.serifHeadline)
-                            .foregroundStyle(VibrancyTokens.textPrimary)
+                            .font(DesignTokens.fontTitle)
+                            .foregroundStyle(DesignTokens.textPrimary)
                         StateBadge(state: tel.state)
                     }
                     Text("\(host.username)@\(host.host):\(String(host.port)) · TLS: \(tlsPolicyLabel(host.tlsPolicy))")
-                        .font(VibrancyTokens.monoSmall)
+                        .font(DesignTokens.fontMonoSmall)
                         .monospacedDigit()
-                        .foregroundStyle(VibrancyTokens.textSecondary)
+                        .foregroundStyle(DesignTokens.textSecondary)
                 }
                 Spacer()
                 HStack(spacing: 8) {
@@ -258,24 +219,18 @@ struct ConsoleView: View {
                     }
                     .buttonStyle(.bordered)
 
-                    Button(t.delete, role: .destructive) {
-                        hostToDelete = host
-                    }
-                    .buttonStyle(.bordered)
-                    .tint(VibrancyTokens.systemRed)
-
                     if isRunning {
                         Button(t.disconnect) {
                             store.disconnect(hostId: host.id)
                         }
                         .buttonStyle(.borderedProminent)
-                        .tint(VibrancyTokens.systemRed)
+                        .tint(DesignTokens.roleDanger)
                     } else {
                         Button(t.connect) {
                             store.connect(hostId: host.id)
                         }
                         .buttonStyle(.borderedProminent)
-                        .tint(VibrancyTokens.systemBlue)
+                        .tint(DesignTokens.accent)
                     }
                 }
             }
@@ -284,27 +239,27 @@ struct ConsoleView: View {
             if case .yielded(let reason, let reclaim) = tel.state {
                 HStack {
                     Image(systemName: "desktopcomputer")
-                        .foregroundStyle(VibrancyTokens.systemOrange)
+                        .foregroundStyle(DesignTokens.roleWarning)
                     VStack(alignment: .leading, spacing: 2) {
                         Text(t.sessionYieldedTitle)
                             .font(.system(size: 13, weight: .semibold))
-                            .foregroundStyle(VibrancyTokens.systemOrange)
+                            .foregroundStyle(DesignTokens.roleWarning)
                         Text(reclaim.map { t.autoReclaimIn(reason, $0) } ?? t.waitingManualReconnect(reason))
                             .font(.system(size: 12))
                             .monospacedDigit()
-                            .foregroundStyle(VibrancyTokens.textSecondary)
+                            .foregroundStyle(DesignTokens.textSecondary)
                     }
                     Spacer()
                     Button(t.reconnectNow) {
                         store.connect(hostId: host.id)
                     }
                     .buttonStyle(.borderedProminent)
-                    .tint(VibrancyTokens.systemOrange)
+                    .tint(DesignTokens.roleWarning)
                     .controlSize(.small)
                 }
                 .padding(12)
-                .background(VibrancyTokens.systemOrange.opacity(0.12))
-                .overlay(RoundedRectangle(cornerRadius: 10).stroke(VibrancyTokens.systemOrange.opacity(0.35), lineWidth: 1))
+                .background(DesignTokens.roleWarningBg)
+                .overlay(RoundedRectangle(cornerRadius: 10).stroke(DesignTokens.roleWarningBorder, lineWidth: 1))
                 .clipShape(RoundedRectangle(cornerRadius: 10))
             }
 
@@ -320,8 +275,8 @@ struct ConsoleView: View {
             VStack(alignment: .leading, spacing: 10) {
                 HStack {
                     Text(t.forwardingRules)
-                        .font(VibrancyTokens.serifSection)
-                        .foregroundStyle(VibrancyTokens.textPrimary)
+                        .font(DesignTokens.fontSection)
+                        .foregroundStyle(DesignTokens.textPrimary)
                     Spacer()
                     Button(t.addRulePlus) {
                         showAddRuleSheet = true
@@ -334,93 +289,116 @@ struct ConsoleView: View {
                     if host.rules.isEmpty {
                         Text(t.noRules)
                             .font(.system(size: 12.5))
-                            .foregroundStyle(VibrancyTokens.textSecondary)
+                            .foregroundStyle(DesignTokens.textSecondary)
                             .padding(18)
                             .frame(maxWidth: .infinity)
                     } else if host.rules.count <= 3 {
                         rulesRowsStack(host: host, telemetry: tel)
                     } else {
+                        // Takes the space the collapsed log leaves free.
                         ScrollView {
                             rulesRowsStack(host: host, telemetry: tel)
                         }
-                        .frame(height: 196)
+                        .frame(minHeight: 196, maxHeight: .infinity)
                     }
                 }
-                .background(VibrancyTokens.bgMid)
-                .overlay(RoundedRectangle(cornerRadius: 10).stroke(VibrancyTokens.hairline, lineWidth: 1))
+                .background(DesignTokens.surfaceCard)
+                .overlay(RoundedRectangle(cornerRadius: 10).stroke(DesignTokens.strokeDivider, lineWidth: 1))
                 .clipShape(RoundedRectangle(cornerRadius: 10))
             }
 
-            // Live Diagnostic Log Drawer (expands to fill remaining vertical space, no nested scroll conflict)
-            VStack(alignment: .leading, spacing: 10) {
-                HStack {
+            // Diagnostic log: collapsed by default, latest entry stays visible in the label.
+            DisclosureGroup(isExpanded: $logExpanded) {
+                VStack(alignment: .leading, spacing: 8) {
+                    HStack {
+                        TextField(t.filterLogs, text: $searchLogText)
+                            .textFieldStyle(.roundedBorder)
+                            .frame(width: 220)
+                        Spacer()
+                        Button {
+                            let exported = store.exportLogs(hostId: host.id)
+                            NSPasteboard.general.clearContents()
+                            NSPasteboard.general.setString(exported, forType: .string)
+                            copiedLogs = true
+                            copyResetTask?.cancel()
+                            copyResetTask = Task { @MainActor in
+                                try? await Task.sleep(nanoseconds: 1_500_000_000)
+                                if !Task.isCancelled {
+                                    copiedLogs = false
+                                }
+                            }
+                        } label: {
+                            if copiedLogs {
+                                Label(t.copied, systemImage: "checkmark")
+                                    .foregroundStyle(DesignTokens.roleSuccess)
+                            } else {
+                                Text(t.copyRedacted)
+                            }
+                        }
+                        .buttonStyle(.bordered)
+                        .controlSize(.small)
+                    }
+
+                    ScrollView {
+                        LazyVStack(alignment: .leading, spacing: 4) {
+                            ForEach(Array(filteredLogs.suffix(200).enumerated()), id: \.offset) { _, entry in
+                                logLine(entry)
+                            }
+                        }
+                        .textSelection(.enabled)
+                        .padding(10)
+                        .frame(maxWidth: .infinity, alignment: .leading)
+                    }
+                    .frame(minHeight: 160, maxHeight: .infinity)
+                    .background(DesignTokens.surfaceLog)
+                    .overlay(RoundedRectangle(cornerRadius: DesignTokens.radiusCard).stroke(DesignTokens.strokeDivider, lineWidth: 1))
+                    .clipShape(RoundedRectangle(cornerRadius: DesignTokens.radiusCard))
+                }
+                .padding(.top, 8)
+            } label: {
+                HStack(spacing: 12) {
                     Text(t.diagnosticLogs)
-                        .font(VibrancyTokens.serifSection)
-                        .foregroundStyle(VibrancyTokens.textPrimary)
-                    Spacer()
-                    TextField(t.filterLogs, text: $searchLogText)
-                        .textFieldStyle(.roundedBorder)
-                        .frame(width: 200)
-                    Button {
-                        let exported = store.exportLogs(hostId: host.id)
-                        NSPasteboard.general.clearContents()
-                        NSPasteboard.general.setString(exported, forType: .string)
-                        copiedLogs = true
-                        copyResetTask?.cancel()
-                        copyResetTask = Task { @MainActor in
-                            try? await Task.sleep(nanoseconds: 1_500_000_000)
-                            if !Task.isCancelled {
-                                copiedLogs = false
-                            }
-                        }
-                    } label: {
-                        if copiedLogs {
-                            Label(t.copied, systemImage: "checkmark")
-                                .foregroundStyle(VibrancyTokens.systemGreen)
-                        } else {
-                            Text(t.copyRedacted)
-                        }
+                        .font(DesignTokens.fontSection)
+                        .foregroundStyle(DesignTokens.textPrimary)
+                        .fixedSize()
+                    if let latest = hostLogs.last {
+                        logLine(latest)
+                            .lineLimit(1)
+                    } else {
+                        Text(t.noLogEntries)
+                            .font(DesignTokens.fontMonoSmall)
+                            .foregroundStyle(DesignTokens.textTertiary)
                     }
-                    .buttonStyle(.bordered)
-                    .controlSize(.small)
                 }
-
-                ScrollView {
-                    LazyVStack(alignment: .leading, spacing: 4) {
-                        ForEach(Array(filteredLogs.suffix(200).enumerated()), id: \.offset) { _, entry in
-                            HStack(alignment: .top, spacing: 8) {
-                                // fixedSize: long messages must not compress the leading columns.
-                                Text(formatTimestampMs(entry.timestampMs))
-                                    .font(VibrancyTokens.monoSmall)
-                                    .monospacedDigit()
-                                    .foregroundStyle(VibrancyTokens.textTertiary)
-                                    .fixedSize()
-                                Text(logLevelTag(entry.level))
-                                    .font(VibrancyTokens.monoSmall)
-                                    .foregroundStyle(logLevelColor(entry.level))
-                                    .fixedSize()
-                                    .frame(width: 28, alignment: .leading)
-                                Text(entry.message)
-                                    .font(VibrancyTokens.monoSmall)
-                                    .foregroundStyle(VibrancyTokens.textPrimary)
-                                    .textSelection(.enabled)
-                                    .frame(maxWidth: .infinity, alignment: .leading)
-                            }
-                        }
-                    }
-                    .padding(10)
-                    .frame(maxWidth: .infinity, alignment: .leading)
-                }
-                .frame(minHeight: 160, maxHeight: .infinity)
-                .background(VibrancyTokens.bgLog)
-                .overlay(RoundedRectangle(cornerRadius: 10).stroke(VibrancyTokens.hairline, lineWidth: 1))
-                .clipShape(RoundedRectangle(cornerRadius: 10))
+                .contentShape(Rectangle())
+                .onTapGesture { withAnimation(.easeOut(duration: 0.2)) { logExpanded.toggle() } }
             }
-            .frame(maxHeight: .infinity)
+            .frame(maxHeight: logExpanded ? .infinity : nil, alignment: .top)
         }
         .padding(20)
         .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .topLeading)
-        .background(VibrancyTokens.bgDeep)
+        .background(DesignTokens.surfaceWindow)
+    }
+
+    private func logLine(_ entry: FfiLogEntry) -> some View {
+        HStack(alignment: .top, spacing: 8) {
+            // fixedSize: long messages must not compress the leading columns.
+            Text(formatTimestampMs(entry.timestampMs))
+                .font(DesignTokens.fontMonoSmall)
+                .monospacedDigit()
+                .foregroundStyle(DesignTokens.textTertiary)
+                .fixedSize()
+            Text(logLevelTag(entry.level))
+                .font(DesignTokens.fontMonoSmall)
+                .foregroundStyle(logLevelColor(entry.level))
+                .fixedSize()
+                .frame(width: 28, alignment: .leading)
+            Text(entry.message)
+                .font(DesignTokens.fontMonoSmall)
+                .foregroundStyle(DesignTokens.textPrimary)
+                .truncationMode(.tail)
+                .frame(maxWidth: .infinity, alignment: .leading)
+        }
     }
 
     private func rulesRowsStack(host: FfiHostProfile, telemetry tel: FfiHostTelemetry) -> some View {
@@ -429,7 +407,7 @@ struct ConsoleView: View {
                 let rt = tel.rules.first { $0.ruleId == rule.id }
                 ruleRow(host: host, rule: rule, telemetry: rt)
                 if idx < host.rules.count - 1 {
-                    Divider().overlay(VibrancyTokens.hairline)
+                    Divider().overlay(DesignTokens.strokeDivider)
                 }
             }
         }
@@ -439,16 +417,16 @@ struct ConsoleView: View {
         VStack(alignment: .leading, spacing: 4) {
             Text(title)
                 .font(.system(size: 11, weight: .medium))
-                .foregroundStyle(VibrancyTokens.textSecondary)
+                .foregroundStyle(DesignTokens.textSecondary)
             Text(value)
-                .font(VibrancyTokens.monoMetric)
+                .font(DesignTokens.fontMetric)
                 .monospacedDigit()
-                .foregroundStyle(VibrancyTokens.textPrimary)
+                .foregroundStyle(DesignTokens.textPrimary)
         }
         .frame(maxWidth: .infinity, alignment: .leading)
         .padding(12)
-        .background(VibrancyTokens.bgMid)
-        .overlay(RoundedRectangle(cornerRadius: 10).stroke(VibrancyTokens.hairline, lineWidth: 1))
+        .background(DesignTokens.surfaceCard)
+        .overlay(RoundedRectangle(cornerRadius: 10).stroke(DesignTokens.strokeDivider, lineWidth: 1))
         .clipShape(RoundedRectangle(cornerRadius: 10))
     }
 
@@ -478,35 +456,36 @@ struct ConsoleView: View {
             .labelsHidden()
             .toggleStyle(.switch)
             .controlSize(.small)
-            .tint(VibrancyTokens.systemBlue)
+            .tint(DesignTokens.accent)
+            .accessibilityLabel(rule.name)
 
             VStack(alignment: .leading, spacing: 2) {
                 HStack(spacing: 6) {
                     Text(rule.name)
                         .font(.system(size: 13, weight: .semibold))
-                        .foregroundStyle(VibrancyTokens.textPrimary)
+                        .foregroundStyle(DesignTokens.textPrimary)
                     Text(rule.kind == .socks5 ? "SOCKS5" : "TCP")
                         .font(.system(size: 10, weight: .semibold, design: .monospaced))
                         .padding(.horizontal, 5)
                         .padding(.vertical, 1.5)
-                        .background(VibrancyTokens.bgElevated)
+                        .background(DesignTokens.surfaceElevated)
                         .clipShape(RoundedRectangle(cornerRadius: 4))
                 }
                 if rule.kind == .socks5 {
                     Text("\(rule.bindAddr):\(String(rule.bindPort)) → \(t.dynamicSocks5)")
-                        .font(VibrancyTokens.monoSmall)
+                        .font(DesignTokens.fontMonoSmall)
                         .monospacedDigit()
-                        .foregroundStyle(VibrancyTokens.textSecondary)
+                        .foregroundStyle(DesignTokens.textSecondary)
                 } else {
                     Text("\(rule.bindAddr):\(String(rule.bindPort)) → \(rule.targetHost):\(String(rule.targetPort))")
-                        .font(VibrancyTokens.monoSmall)
+                        .font(DesignTokens.fontMonoSmall)
                         .monospacedDigit()
-                        .foregroundStyle(VibrancyTokens.textSecondary)
+                        .foregroundStyle(DesignTokens.textSecondary)
                 }
                 if let err = telemetry?.lastError {
                     Text(err)
-                        .font(VibrancyTokens.monoSmall)
-                        .foregroundStyle(VibrancyTokens.systemRed)
+                        .font(DesignTokens.fontMonoSmall)
+                        .foregroundStyle(DesignTokens.roleDanger)
                 }
             }
 
@@ -515,35 +494,21 @@ struct ConsoleView: View {
             if let rt = telemetry {
                 VStack(alignment: .trailing, spacing: 2) {
                     Text(rt.listening ? t.listening(rt.activeConnections) : t.stopped)
-                        .font(VibrancyTokens.monoSmall)
+                        .font(DesignTokens.fontMonoSmall)
                         .monospacedDigit()
-                        .foregroundStyle(rt.listening ? VibrancyTokens.systemGreen : VibrancyTokens.textTertiary)
+                        .foregroundStyle(rt.listening ? DesignTokens.roleSuccess : DesignTokens.textTertiary)
                     Text("↑ \(formatBytes(rt.bytesTx))  ↓ \(formatBytes(rt.bytesRx))")
-                        .font(VibrancyTokens.monoSmall)
+                        .font(DesignTokens.fontMonoSmall)
                         .monospacedDigit()
-                        .foregroundStyle(VibrancyTokens.textTertiary)
+                        .foregroundStyle(DesignTokens.textTertiary)
                 }
             }
 
-            HStack(spacing: 10) {
-                Button {
-                    editingRule = rule
-                } label: {
-                    Image(systemName: "pencil")
-                }
-                .buttonStyle(.plain)
-                .foregroundStyle(VibrancyTokens.textSecondary)
-                .help(t.editRule)
-
-                Button(role: .destructive) {
-                    ruleToDelete = (hostId: host.id, rule: rule)
-                } label: {
-                    Image(systemName: "trash")
-                }
-                .buttonStyle(.plain)
-                .foregroundStyle(VibrancyTokens.textTertiary)
-                .help(t.deleteRule)
+            Button(t.edit) {
+                editingRule = rule
             }
+            .buttonStyle(.bordered)
+            .controlSize(.small)
         }
         .padding(.horizontal, 14)
         .padding(.vertical, 10)
@@ -568,30 +533,27 @@ struct ConsoleView: View {
 
     private func logLevelColor(_ l: FfiLogLevel) -> Color {
         switch l {
-        case .debug: return VibrancyTokens.textTertiary
-        case .info: return VibrancyTokens.systemBlue
-        case .warn: return VibrancyTokens.systemOrange
-        case .error: return VibrancyTokens.systemRed
+        case .debug: return DesignTokens.textTertiary
+        case .info: return DesignTokens.accent
+        case .warn: return DesignTokens.roleWarning
+        case .error: return DesignTokens.roleDanger
         }
     }
 }
 
 private struct SidebarHostRow: View {
-    @Environment(\.t) private var t
     let host: FfiHostProfile
     let state: FfiHostState
     let isSelected: Bool
     let onSelect: () -> Void
-    let onEdit: () -> Void
-    let onDelete: () -> Void
 
     @State private var isHovered = false
 
     private var rowBackground: Color {
         if isSelected {
-            return VibrancyTokens.systemBlue.opacity(0.18)
+            return DesignTokens.accentSubtle
         } else if isHovered {
-            return VibrancyTokens.overlay.opacity(0.08)
+            return DesignTokens.surfaceHover
         }
         return Color.clear
     }
@@ -602,12 +564,12 @@ private struct SidebarHostRow: View {
                 VStack(alignment: .leading, spacing: 2) {
                     Text(host.name)
                         .font(.system(size: 13, weight: .semibold))
-                        .foregroundStyle(VibrancyTokens.textPrimary)
+                        .foregroundStyle(DesignTokens.textPrimary)
                         .lineLimit(1)
                     Text("\(host.host):\(String(host.port))")
-                        .font(VibrancyTokens.monoSmall)
+                        .font(DesignTokens.fontMonoSmall)
                         .monospacedDigit()
-                        .foregroundStyle(VibrancyTokens.textSecondary)
+                        .foregroundStyle(DesignTokens.textSecondary)
                         .lineLimit(1)
                 }
                 Spacer(minLength: 6)
@@ -627,15 +589,6 @@ private struct SidebarHostRow: View {
         .animation(.easeOut(duration: 0.2), value: isHovered)
         .onHover { hovering in
             isHovered = hovering
-        }
-        .contextMenu {
-            Button(t.editHostMenu) {
-                onEdit()
-            }
-            Divider()
-            Button(t.deleteHostMenu, role: .destructive) {
-                onDelete()
-            }
         }
     }
 }

@@ -12,6 +12,8 @@ jobs:
     runs-on: macos-15
     steps:
       - uses: actions/checkout@v4
+      - name: Design tokens up to date
+        run: node scripts/gen-tokens.mjs --check
       - uses: dtolnay/rust-toolchain@stable
       - run: cargo test --workspace --exclude win-agent
       - run: cargo test -p win-agent

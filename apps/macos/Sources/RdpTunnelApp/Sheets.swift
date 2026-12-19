@@ -1,48 +1,67 @@
 import RdpTunnelFFI
 import SwiftUI
 
-private struct SheetFormRow<Content: View>: View {
-    let label: String
-    let labelWidth: CGFloat
-    @ViewBuilder let content: () -> Content
+/// Bottom section of an editor sheet: red delete action plus its one-line consequence, confirmed in an alert.
+private struct DeleteSection: View {
+    @Environment(\.t) private var t
+    let action: String
+    let note: String
+    let confirmTitle: String
+    let confirmMessage: String
+    let onConfirm: () -> Void
+    @State private var confirming = false
 
     var body: some View {
-        HStack(alignment: .center, spacing: 12) {
-            Text(label)
-                .font(.system(size: 12.5, weight: .medium))
-                .foregroundStyle(VibrancyTokens.textSecondary)
-                .lineLimit(1)
-                .frame(width: labelWidth, alignment: .trailing)
-            content()
-                .frame(maxWidth: .infinity, alignment: .leading)
+        Section {
+            Button(action, role: .destructive) { confirming = true }
+                .buttonStyle(.borderless)
+                .foregroundStyle(DesignTokens.roleDanger)
+        } footer: {
+            Text(note)
+                .font(DesignTokens.fontCaption)
+                .foregroundStyle(DesignTokens.textSecondary)
         }
-        .padding(.horizontal, 14)
-        .padding(.vertical, 9)
+        .alert(confirmTitle, isPresented: $confirming) {
+            Button(t.cancel, role: .cancel) {}
+            Button(t.delete, role: .destructive, action: onConfirm)
+        } message: {
+            Text(confirmMessage)
+        }
     }
 }
 
-private struct SheetInlineError: View {
-    let message: String
+/// Cancel + primary action row under the form.
+private struct SheetButtons: View {
+    @Environment(\.dismiss) private var dismiss
+    @Environment(\.t) private var t
+    let primary: String
+    let onSave: () -> Void
 
     var body: some View {
-        HStack(alignment: .top, spacing: 8) {
-            Image(systemName: "exclamationmark.triangle.fill")
-                .font(.system(size: 12))
-                .foregroundStyle(VibrancyTokens.systemRed)
-                .padding(.top, 1)
-            Text(message)
-                .font(.system(size: 12))
-                .foregroundStyle(VibrancyTokens.textPrimary)
-                .fixedSize(horizontal: false, vertical: true)
-            Spacer(minLength: 0)
+        HStack {
+            Spacer()
+            Button(t.cancel) { dismiss() }
+                .keyboardShortcut(.cancelAction)
+            Button(primary, action: onSave)
+                .keyboardShortcut(.defaultAction)
+                .buttonStyle(.borderedProminent)
+                .tint(DesignTokens.accent)
         }
-        .padding(10)
-        .background(VibrancyTokens.systemRed.opacity(0.14))
-        .overlay(
-            RoundedRectangle(cornerRadius: 8)
-                .stroke(VibrancyTokens.systemRed.opacity(0.35), lineWidth: 1)
-        )
-        .clipShape(RoundedRectangle(cornerRadius: 8))
+        .padding(.horizontal, 20)
+        .padding(.bottom, 16)
+    }
+}
+
+/// Inline validation error shown as a form section footer.
+private struct ValidationFooter: View {
+    let message: String?
+
+    var body: some View {
+        if let message {
+            Label(message, systemImage: "exclamationmark.triangle.fill")
+                .font(DesignTokens.fontCaption)
+                .foregroundStyle(DesignTokens.roleDanger)
+        }
     }
 }
 
@@ -51,6 +70,7 @@ struct HostEditorSheet: View {
     @Environment(\.t) private var t
     let existing: FfiHostProfile?
     let onSave: (FfiHostProfile, String?) -> String?
+    let onDelete: (() -> Void)?
 
     @State private var name: String
     @State private var host: String
@@ -62,9 +82,14 @@ struct HostEditorSheet: View {
     @State private var autoConnect: Bool
     @State private var validationError: String?
 
-    init(existing: FfiHostProfile?, onSave: @escaping (FfiHostProfile, String?) -> String?) {
+    init(
+        existing: FfiHostProfile?,
+        onSave: @escaping (FfiHostProfile, String?) -> String?,
+        onDelete: (() -> Void)? = nil
+    ) {
         self.existing = existing
         self.onSave = onSave
+        self.onDelete = onDelete
         _name = State(initialValue: existing?.name ?? "")
         _host = State(initialValue: existing?.host ?? "")
         _port = State(initialValue: String(existing?.port ?? 3389))
@@ -75,90 +100,57 @@ struct HostEditorSheet: View {
     }
 
     var body: some View {
-        VStack(alignment: .leading, spacing: 14) {
-            Text(existing == nil ? t.addHostTitle : t.editHostTitle)
-                .font(VibrancyTokens.serifSection)
-                .foregroundStyle(VibrancyTokens.textPrimary)
-
-            VStack(spacing: 0) {
-                SheetFormRow(label: t.displayName, labelWidth: 112) {
-                    TextField("", text: $name, prompt: Text(t.displayNamePrompt))
-                        .textFieldStyle(.roundedBorder)
-                }
-                Divider().overlay(VibrancyTokens.hairline)
-                SheetFormRow(label: t.hostOrIp, labelWidth: 112) {
-                    TextField("", text: $host, prompt: Text(t.hostPrompt))
-                        .textFieldStyle(.roundedBorder)
-                }
-                Divider().overlay(VibrancyTokens.hairline)
-                SheetFormRow(label: t.rdpPort, labelWidth: 112) {
-                    TextField("", text: $port, prompt: Text("3389"))
-                        .textFieldStyle(.roundedBorder)
+        VStack(spacing: 0) {
+            Form {
+                Section {
+                    TextField(t.displayName, text: $name, prompt: Text(t.displayNamePrompt))
+                    TextField(t.hostOrIp, text: $host, prompt: Text(t.hostPrompt))
+                    TextField(t.rdpPort, text: $port, prompt: Text("3389"))
                         .monospacedDigit()
-                }
-                Divider().overlay(VibrancyTokens.hairline)
-                SheetFormRow(label: t.username, labelWidth: 112) {
-                    TextField("", text: $username, prompt: Text("Administrator"))
-                        .textFieldStyle(.roundedBorder)
-                }
-                Divider().overlay(VibrancyTokens.hairline)
-                SheetFormRow(label: t.domain, labelWidth: 112) {
-                    TextField("", text: $domain, prompt: Text(t.optional))
-                        .textFieldStyle(.roundedBorder)
-                }
-                Divider().overlay(VibrancyTokens.hairline)
-                SheetFormRow(label: t.password, labelWidth: 112) {
+                    TextField(t.username, text: $username, prompt: Text("Administrator"))
+                    TextField(t.domain, text: $domain, prompt: Text(t.optional))
                     SecureField(
-                        "",
+                        t.password,
                         text: $password,
                         prompt: Text(existing == nil ? t.passwordNewPrompt : t.passwordKeepPrompt)
                     )
-                    .textFieldStyle(.roundedBorder)
+                } header: {
+                    Text(existing == nil ? t.addHostTitle : t.editHostTitle)
+                        .font(DesignTokens.fontSection)
+                        .foregroundStyle(DesignTokens.textPrimary)
+                        .textCase(nil)
+                } footer: {
+                    ValidationFooter(message: validationError)
                 }
-                Divider().overlay(VibrancyTokens.hairline)
-                SheetFormRow(label: t.tlsPolicy, labelWidth: 112) {
-                    Picker("", selection: $tlsPolicy) {
+
+                Section {
+                    Picker(t.tlsPolicy, selection: $tlsPolicy) {
                         Text(t.tlsTofuOption).tag(FfiTlsPolicy.tofu)
                         Text(t.tlsStrictOption).tag(FfiTlsPolicy.strict)
                         Text(t.tlsInsecureOption).tag(FfiTlsPolicy.insecure)
                     }
-                    .labelsHidden()
-                }
-                Divider().overlay(VibrancyTokens.hairline)
-                SheetFormRow(label: t.autoConnect, labelWidth: 112) {
                     Toggle(t.connectOnLaunch, isOn: $autoConnect)
-                        .toggleStyle(.switch)
-                        .controlSize(.small)
-                        .tint(VibrancyTokens.systemBlue)
-                        .font(.system(size: 12.5))
-                        .foregroundStyle(VibrancyTokens.textPrimary)
+                }
+
+                if let existing, let onDelete {
+                    DeleteSection(
+                        action: t.deleteHostAction,
+                        note: t.deleteHostNote,
+                        confirmTitle: t.deleteHostTitle,
+                        confirmMessage: t.deleteHostMessage(existing.name, "\(existing.host):\(String(existing.port))"),
+                        onConfirm: {
+                            onDelete()
+                            dismiss()
+                        }
+                    )
                 }
             }
-            .background(VibrancyTokens.bgMid)
-            .overlay(
-                RoundedRectangle(cornerRadius: 10)
-                    .stroke(VibrancyTokens.hairline, lineWidth: 1)
-            )
-            .clipShape(RoundedRectangle(cornerRadius: 10))
+            .formStyle(.grouped)
 
-            if let err = validationError {
-                SheetInlineError(message: err)
-            }
-
-            HStack {
-                Spacer()
-                Button(t.cancel) { dismiss() }
-                    .keyboardShortcut(.cancelAction)
-                Button(t.save) { saveHost() }
-                    .keyboardShortcut(.defaultAction)
-                    .buttonStyle(.borderedProminent)
-                    .tint(VibrancyTokens.systemBlue)
-            }
+            SheetButtons(primary: t.save, onSave: saveHost)
         }
-        .padding(18)
-        .frame(width: 440)
+        .frame(width: 460)
         .fixedSize(horizontal: false, vertical: true)
-        .background(VibrancyTokens.bgDeep)
     }
 
     private func saveHost() {
@@ -208,6 +200,7 @@ struct RuleEditorSheet: View {
     @Environment(\.t) private var t
     let existing: FfiForwardRule?
     let onSave: (FfiForwardRule) -> String?
+    let onDelete: (() -> Void)?
 
     @State private var name: String
     @State private var kind: FfiRuleKind
@@ -218,9 +211,14 @@ struct RuleEditorSheet: View {
     @State private var allowNonLoopback: Bool
     @State private var validationError: String?
 
-    init(existing: FfiForwardRule? = nil, onSave: @escaping (FfiForwardRule) -> String?) {
+    init(
+        existing: FfiForwardRule? = nil,
+        onSave: @escaping (FfiForwardRule) -> String?,
+        onDelete: (() -> Void)? = nil
+    ) {
         self.existing = existing
         self.onSave = onSave
+        self.onDelete = onDelete
         _name = State(initialValue: existing?.name ?? "")
         _kind = State(initialValue: existing?.kind ?? .tcp)
         _bindAddr = State(initialValue: existing?.bindAddr ?? "127.0.0.1")
@@ -231,87 +229,58 @@ struct RuleEditorSheet: View {
     }
 
     var body: some View {
-        VStack(alignment: .leading, spacing: 14) {
-            Text(existing == nil ? t.addRuleTitle : t.editRuleTitle)
-                .font(VibrancyTokens.serifSection)
-                .foregroundStyle(VibrancyTokens.textPrimary)
-
-            VStack(spacing: 0) {
-                SheetFormRow(label: t.ruleName, labelWidth: 132) {
+        VStack(spacing: 0) {
+            Form {
+                Section {
                     TextField(
-                        "",
+                        t.ruleName,
                         text: $name,
                         prompt: Text(kind == .socks5 ? "SOCKS5" : "TCP \(bindPort)")
                     )
-                    .textFieldStyle(.roundedBorder)
-                }
-                Divider().overlay(VibrancyTokens.hairline)
-                SheetFormRow(label: t.ruleType, labelWidth: 132) {
-                    Picker("", selection: $kind) {
+                    Picker(t.ruleType, selection: $kind) {
                         Text(t.tcpForward).tag(FfiRuleKind.tcp)
                         Text(t.socks5Proxy).tag(FfiRuleKind.socks5)
                     }
-                    .labelsHidden()
+                } header: {
+                    Text(existing == nil ? t.addRuleTitle : t.editRuleTitle)
+                        .font(DesignTokens.fontSection)
+                        .foregroundStyle(DesignTokens.textPrimary)
+                        .textCase(nil)
                 }
-                Divider().overlay(VibrancyTokens.hairline)
-                SheetFormRow(label: t.localBindAddress, labelWidth: 132) {
-                    TextField("", text: $bindAddr, prompt: Text("127.0.0.1"))
-                        .textFieldStyle(.roundedBorder)
-                }
-                Divider().overlay(VibrancyTokens.hairline)
-                SheetFormRow(label: t.localBindPort, labelWidth: 132) {
-                    TextField("", text: $bindPort, prompt: Text(kind == .socks5 ? "1080" : "2222"))
-                        .textFieldStyle(.roundedBorder)
+
+                Section {
+                    TextField(t.localBindAddress, text: $bindAddr, prompt: Text("127.0.0.1"))
+                    TextField(t.localBindPort, text: $bindPort, prompt: Text(kind == .socks5 ? "1080" : "2222"))
                         .monospacedDigit()
-                }
-                if kind == .tcp {
-                    Divider().overlay(VibrancyTokens.hairline)
-                    SheetFormRow(label: t.remoteTargetHost, labelWidth: 132) {
-                        TextField("", text: $targetHost, prompt: Text("10.0.0.10"))
-                            .textFieldStyle(.roundedBorder)
-                    }
-                    Divider().overlay(VibrancyTokens.hairline)
-                    SheetFormRow(label: t.remoteTargetPort, labelWidth: 132) {
-                        TextField("", text: $targetPort, prompt: Text("22"))
-                            .textFieldStyle(.roundedBorder)
+                    if kind == .tcp {
+                        TextField(t.remoteTargetHost, text: $targetHost, prompt: Text("10.0.0.10"))
+                        TextField(t.remoteTargetPort, text: $targetPort, prompt: Text("22"))
                             .monospacedDigit()
                     }
-                }
-                Divider().overlay(VibrancyTokens.hairline)
-                SheetFormRow(label: t.nonLoopbackBind, labelWidth: 132) {
                     Toggle(t.allowLanBind, isOn: $allowNonLoopback)
-                        .toggleStyle(.switch)
-                        .controlSize(.small)
-                        .tint(VibrancyTokens.systemBlue)
-                        .font(.system(size: 12.5))
-                        .foregroundStyle(VibrancyTokens.textPrimary)
+                } footer: {
+                    ValidationFooter(message: validationError)
+                }
+
+                if let existing, let onDelete {
+                    DeleteSection(
+                        action: t.deleteRuleAction,
+                        note: t.deleteRuleNote,
+                        confirmTitle: t.deleteRuleTitle,
+                        confirmMessage: t.deleteRuleMessage(existing.name, "\(existing.bindAddr):\(String(existing.bindPort))"),
+                        onConfirm: {
+                            onDelete()
+                            dismiss()
+                        }
+                    )
                 }
             }
-            .background(VibrancyTokens.bgMid)
-            .overlay(
-                RoundedRectangle(cornerRadius: 10)
-                    .stroke(VibrancyTokens.hairline, lineWidth: 1)
-            )
-            .clipShape(RoundedRectangle(cornerRadius: 10))
+            .formStyle(.grouped)
 
-            if let err = validationError {
-                SheetInlineError(message: err)
-            }
-
-            HStack {
-                Spacer()
-                Button(t.cancel) { dismiss() }
-                    .keyboardShortcut(.cancelAction)
-                Button(existing == nil ? t.addRule : t.save) { saveRule() }
-                    .keyboardShortcut(.defaultAction)
-                    .buttonStyle(.borderedProminent)
-                    .tint(VibrancyTokens.systemBlue)
-            }
+            SheetButtons(primary: existing == nil ? t.addRule : t.save, onSave: saveRule)
         }
-        .padding(18)
-        .frame(width: 430)
+        .frame(width: 460)
         .fixedSize(horizontal: false, vertical: true)
-        .background(VibrancyTokens.bgDeep)
         .onChange(of: kind) { _, newKind in
             if newKind == .socks5 && bindPort.trimmingCharacters(in: .whitespacesAndNewlines) == "2222" {
                 bindPort = "1080"

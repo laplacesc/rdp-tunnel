@@ -1,6 +1,7 @@
 import { createContext, createElement, useContext, useEffect, useState, type ReactNode } from "react";
 import { invoke } from "@tauri-apps/api/core";
 import { listen } from "@tauri-apps/api/event";
+import type { TlsPolicy } from "./types";
 
 export type Lang = "zh-Hans" | "en";
 export type LanguagePref = "system" | Lang;
@@ -46,7 +47,22 @@ export interface Messages {
   dynamicSocks: string;
   listening: (active: number) => string;
   stopped: string;
-  remove: string;
+  edit: string;
+  save: string;
+  delete: string;
+  deleteHost: string;
+  deleteHostNote: string;
+  deleteRule: string;
+  deleteRuleNote: string;
+  confirmHostTitle: string;
+  confirmHostMessage: (name: string, host: string, port: number) => string;
+  confirmRuleTitle: string;
+  confirmRuleMessage: (name: string, addr: string, port: number) => string;
+  editHostTitle: string;
+  editRuleTitle: string;
+  passwordKeep: string;
+  noLogEntries: string;
+  tls: Record<TlsPolicy, string>;
   diagnosticLogs: string;
   filterLogs: string;
   copyRedacted: string;
@@ -57,7 +73,6 @@ export interface Messages {
   username: string;
   passwordEncrypted: string;
   cancel: string;
-  saveHost: string;
   addRuleTitle: string;
   ruleName: string;
   kind: string;
@@ -75,9 +90,6 @@ export interface Messages {
   dark: string;
 }
 
-/** English singular/plural; Chinese has no plural forms. */
-const plural = (n: number, one: string, many: string) => `${n} ${n === 1 ? one : many}`;
-
 export const messages: Record<Lang, Messages> = {
   en: {
     status: {
@@ -92,29 +104,45 @@ export const messages: Record<Lang, Messages> = {
       error: "Error",
     },
     hosts: "Hosts",
-    add: "+ Add",
+    add: "Add Host",
     dismiss: "Dismiss",
     emptyTitle: "RDP Tunnel Desktop",
     emptyBody:
-      "Add a Windows host running win-agent to start headless TCP port forwarding and SOCKS5 proxy tunnels over the rdptun virtual channel.",
+      "Add a Windows host running win-agent to start headless TCP and SOCKS5 forwarding over the rdptun virtual channel.",
     addWindowsHost: "Add Windows Host",
     connect: "Connect",
     disconnect: "Disconnect",
     yieldedTitle: "Session Yielded to Interactive Desktop",
     reconnectNow: "Reconnect Now",
     untrustedCert: "Untrusted TLS Certificate",
-    trustAndPin: "Trust & Pin",
+    trustAndPin: "Trust & Pin SHA-256",
     activeStreams: "Active Streams",
     uplink: "Uplink (TX)",
     downlink: "Downlink (RX)",
     agentGen: "Agent Gen",
     forwardingRules: "Forwarding Rules",
     addRuleButton: "+ Add Rule",
-    noRules: "No TCP or SOCKS5 rules configured for this host.",
+    noRules: "No TCP or SOCKS5 forwarding rules yet.",
     dynamicSocks: "dynamic SOCKS5",
-    listening: (active) => `Listening · ${plural(active, "connection", "connections")}`,
+    listening: (active) => `Listening · ${active} active`,
     stopped: "Stopped",
-    remove: "Remove",
+    edit: "Edit",
+    save: "Save",
+    delete: "Delete",
+    deleteHost: "Delete Host…",
+    deleteHostNote: "Disconnects the tunnel and removes all of this host's forwarding rules.",
+    deleteRule: "Delete Rule…",
+    deleteRuleNote: "Stops listening on this port and removes the rule.",
+    confirmHostTitle: "Delete Host?",
+    confirmHostMessage: (name, host, port) =>
+      `Delete "${name}" (${host}:${port}) and all its forwarding rules? Active connections for this host will be disconnected.`,
+    confirmRuleTitle: "Delete Forwarding Rule?",
+    confirmRuleMessage: (name, addr, port) => `Remove rule "${name}" on ${addr}:${port}?`,
+    editHostTitle: "Edit Host",
+    editRuleTitle: "Edit Forwarding Rule",
+    passwordKeep: "Leave blank to keep",
+    noLogEntries: "No log entries",
+    tls: { strict: "Strict CA", tofu: "TOFU Pin", insecure: "Insecure" },
     diagnosticLogs: "Diagnostic Logs",
     filterLogs: "Filter logs...",
     copyRedacted: "Copy Redacted",
@@ -125,10 +153,9 @@ export const messages: Record<Lang, Messages> = {
     username: "Username",
     passwordEncrypted: "Password (encrypted locally)",
     cancel: "Cancel",
-    saveHost: "Save Host",
     addRuleTitle: "Add Forwarding Rule",
     ruleName: "Rule Name",
-    kind: "Kind",
+    kind: "Type",
     kindTcp: "TCP Port Forward",
     kindSocks: "SOCKS5 Proxy",
     localBindAddress: "Local Bind Address",
@@ -155,29 +182,45 @@ export const messages: Record<Lang, Messages> = {
       error: "错误",
     },
     hosts: "主机",
-    add: "+ 添加",
+    add: "添加主机",
     dismiss: "关闭",
     emptyTitle: "RDP Tunnel Desktop",
     emptyBody:
-      "添加一台运行 win-agent 的 Windows 主机，即可通过 rdptun 虚拟通道建立无界面的 TCP 端口转发和 SOCKS5 代理隧道。",
+      "添加一台运行 win-agent 的 Windows 主机，即可通过 rdptun 虚拟通道进行无界面的 TCP 与 SOCKS5 转发。",
     addWindowsHost: "添加 Windows 主机",
     connect: "连接",
     disconnect: "断开",
     yieldedTitle: "会话已让给交互式桌面",
     reconnectNow: "立即重连",
     untrustedCert: "不受信任的 TLS 证书",
-    trustAndPin: "信任并固定",
+    trustAndPin: "信任并固定 SHA-256",
     activeStreams: "活动数据流",
     uplink: "上行 (TX)",
     downlink: "下行 (RX)",
     agentGen: "Agent 代次",
     forwardingRules: "转发规则",
     addRuleButton: "+ 添加规则",
-    noRules: "此主机尚未配置 TCP 或 SOCKS5 规则。",
+    noRules: "尚无 TCP 或 SOCKS5 转发规则。",
     dynamicSocks: "动态 SOCKS5",
     listening: (active) => `监听中 · ${active} 个连接`,
     stopped: "已停止",
-    remove: "移除",
+    edit: "编辑",
+    save: "保存",
+    delete: "删除",
+    deleteHost: "删除此主机…",
+    deleteHostNote: "将断开隧道，并删除该主机的全部转发规则。",
+    deleteRule: "删除此规则…",
+    deleteRuleNote: "将停止该端口的监听，并删除此规则。",
+    confirmHostTitle: "删除主机？",
+    confirmHostMessage: (name, host, port) =>
+      `删除“${name}”（${host}:${port}）及其全部转发规则？该主机的活动连接将被断开。`,
+    confirmRuleTitle: "删除转发规则？",
+    confirmRuleMessage: (name, addr, port) => `删除位于 ${addr}:${port} 的规则“${name}”？`,
+    editHostTitle: "编辑主机",
+    editRuleTitle: "编辑转发规则",
+    passwordKeep: "留空则保持不变",
+    noLogEntries: "暂无日志",
+    tls: { strict: "严格 CA", tofu: "TOFU 固定", insecure: "不安全" },
     diagnosticLogs: "诊断日志",
     filterLogs: "筛选日志…",
     copyRedacted: "复制（已脱敏）",
@@ -188,7 +231,6 @@ export const messages: Record<Lang, Messages> = {
     username: "用户名",
     passwordEncrypted: "密码（本地加密）",
     cancel: "取消",
-    saveHost: "保存主机",
     addRuleTitle: "添加转发规则",
     ruleName: "规则名称",
     kind: "类型",

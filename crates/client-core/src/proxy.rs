@@ -394,9 +394,11 @@ async fn reconcile_listeners(
         .collect();
 
     for id in to_stop {
-        if let Some(listener) = active.remove(&id) {
+        if let Some(mut listener) = active.remove(&id) {
             let _ = listener.shutdown_tx.send(true);
             listener.task.abort();
+            // Wait for the task to drop its socket, so an edited rule can rebind the same port.
+            let _ = (&mut listener.task).await;
         }
         if let Some(st) = rule_stats.get_mut(&id) {
             st.listening = false;
@@ -963,6 +965,29 @@ mod tests {
         let _ = engine_task.await;
         agent_task.abort();
         echo_task.abort();
+    }
+
+    #[tokio::test]
+    async fn edited_rule_rebinds_same_port() {
+        let probe = TcpListener::bind("127.0.0.1:0").await.unwrap();
+        let bind_port = probe.local_addr().unwrap().port();
+        drop(probe);
+
+        let rule = ForwardRule::new_tcp("before", "127.0.0.1", bind_port, "10.0.0.1", 80);
+        let mut edited = rule.clone();
+        edited.name = "after".into();
+        let (cmd_tx, _cmd_rx) = mpsc::unbounded_channel::<MuxCmd>();
+        let mut active = HashMap::new();
+        let mut stats = HashMap::new();
+
+        reconcile_listeners(&[rule], &mut active, &mut stats, &cmd_tx).await;
+        assert!(stats[&edited.id].listening);
+
+        reconcile_listeners(&[edited.clone()], &mut active, &mut stats, &cmd_tx).await;
+        let st = &stats[&edited.id];
+        assert!(st.listening, "edited rule must rebind: {:?}", st.last_error);
+        assert_eq!(active[&edited.id].rule.name, "after");
+        cleanup_listeners(&mut active).await;
     }
 
     #[tokio::test]
