@@ -76,6 +76,13 @@ These come from the `ui-interaction` spec and hold on both controllers.
 
 Themes: Follow System (default), Light, Dark. Switching never interrupts running tunnels.
 
+## Screenshots
+
+`design/screenshots/` is shot from fake data (RFC 5737 addresses, user `demo`), never from real hosts or accounts:
+
+- macOS: `RDPTUN_DEMO=1` before launching the app (`open -n --env RDPTUN_DEMO=1 dist/RdpTunnelDesktop.app`); data in `apps/macos/Sources/RdpTunnelApp/DemoData.swift`.
+- Windows: `npm run dev` in `apps/windows`, then open `http://localhost:1420/?demo&theme=light` (or `dark`) at 1100×672; data in `apps/windows/src/demo.ts`, dev builds only.
+
 ## History
 
 `design/STITCH.json` and the earlier "macOS Vibrancy" style reference (Georgia headlines, one shared look on both platforms) are historical. They are superseded by this document and `design/tokens.json`.

@@ -44,6 +44,11 @@ final class TunnelStore: ObservableObject {
     }
 
     init() {
+        if ProcessInfo.processInfo.environment["RDPTUN_DEMO"] != nil {
+            controller = nil
+            loadDemoData()
+            return
+        }
         do {
             let ctrl = try RdpTunnelController(configPath: nil, useMemoryKeyring: false)
             self.controller = ctrl
