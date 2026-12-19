@@ -111,7 +111,7 @@ allow_all = false
 git tag -a v1.0.3 --cleanup=verbatim -F notes.md
 git push origin v1.0.3
 ```
-tag 与 `Cargo.toml` 版本号不一致时 CI 会直接失败，不会发布。
+tag 与 `Cargo.toml` 版本号不一致时 CI 会直接失败，不会发布。`v1.0.3-rc1` 这类带后缀的 tag 会发布为预发布版本（Pre-release），不会成为 Latest。
 
 ## 真机验证清单（Task 2.3）
 

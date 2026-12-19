@@ -88,7 +88,10 @@ jobs:
         run: |
           set -euo pipefail
           version=$(sed -n 's/^version = "\(.*\)"$/\1/p' Cargo.toml | head -1)
-          [ "$TAG" = "v$version" ] || { echo "::error::tag $TAG does not match Cargo.toml version $version"; exit 1; }
+          case "$TAG" in
+            "v$version" | "v$version"-*) ;;
+            *) echo "::error::tag $TAG does not match Cargo.toml version $version"; exit 1 ;;
+          esac
           win=artifacts/win-agent-binaries
           mkdir release
           cp artifacts/rdp-tunnel-macos-app/* release/
@@ -119,4 +122,7 @@ jobs:
 
           macOS 应用未经公证，首次打开时请右键选择“打开”。
           EOF
-          gh release create "$TAG" --verify-tag --title "RDP Tunnel Desktop $TAG" --notes-file notes.md release/*
+          # v1.2.3-<suffix> tags publish as prereleases and never become "Latest".
+          prerelease=()
+          [[ "$TAG" == *-* ]] && prerelease=(--prerelease)
+          gh release create "$TAG" --verify-tag "${prerelease[@]}" --title "RDP Tunnel Desktop $TAG" --notes-file notes.md release/*

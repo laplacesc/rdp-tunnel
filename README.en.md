@@ -111,7 +111,7 @@ Bump the version everywhere (`Cargo.toml`, `apps/windows/package.json`, `apps/wi
 git tag -a v1.0.3 --cleanup=verbatim -F notes.md
 git push origin v1.0.3
 ```
-CI fails without publishing if the tag does not match the `Cargo.toml` version.
+CI fails without publishing if the tag does not match the `Cargo.toml` version. Suffixed tags such as `v1.0.3-rc1` publish as a Pre-release and never become Latest.
 
 ## Real-Host Spike Verification Checklist (Task 2.3)
 
