@@ -104,6 +104,15 @@ allow_metadata = false          # 拒绝 169.254.169.254 / 169.254.0.0/16
 allow_all = false
 ```
 
+### 6. 发布新版本
+把各处版本号改成新版本（`Cargo.toml`、`apps/windows/package.json`、`apps/windows/src-tauri/Cargo.toml`、`apps/windows/src-tauri/tauri.conf.json`、`scripts/build-macos-app.sh`，以及两个 `Cargo.lock` 和 `package-lock.json`）并推送到 `main` 后，推送带注释的 tag。CI 会构建 macOS 与 Windows 全部安装包，生成 `SHA256SUMS.txt` 并创建 GitHub Release：
+```bash
+# notes.md：第一行是 tag 标题，空一行后的正文（Markdown）作为发布说明，下载表格由 CI 自动追加
+git tag -a v1.0.3 --cleanup=verbatim -F notes.md
+git push origin v1.0.3
+```
+tag 与 `Cargo.toml` 版本号不一致时 CI 会直接失败，不会发布。
+
 ## 真机验证清单（Task 2.3）
 
 正式使用前，请在真实 Windows 主机上完成以下验证：

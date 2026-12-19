@@ -104,6 +104,15 @@ allow_metadata = false          # denies 169.254.169.254 / 169.254.0.0/16
 allow_all = false
 ```
 
+### 6. Publish a Release
+Bump the version everywhere (`Cargo.toml`, `apps/windows/package.json`, `apps/windows/src-tauri/Cargo.toml`, `apps/windows/src-tauri/tauri.conf.json`, `scripts/build-macos-app.sh`, plus both `Cargo.lock` files and `package-lock.json`), push to `main`, then push an annotated tag. CI builds every macOS and Windows package, writes `SHA256SUMS.txt`, and creates the GitHub Release:
+```bash
+# notes.md: first line is the tag subject; the body after a blank line (Markdown) becomes the release notes, CI appends the downloads table
+git tag -a v1.0.3 --cleanup=verbatim -F notes.md
+git push origin v1.0.3
+```
+CI fails without publishing if the tag does not match the `Cargo.toml` version.
+
 ## Real-Host Spike Verification Checklist (Task 2.3)
 
 Run against a real Windows host before production rollout:

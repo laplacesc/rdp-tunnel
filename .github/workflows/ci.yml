@@ -24,10 +24,19 @@ jobs:
       - uses: dtolnay/rust-toolchain@stable
       - name: Build client-ffi + UniFFI Swift bindings + SwiftUI .app
         run: ./scripts/build-macos-app.sh release
+      # Packaged here: ditto/hdiutil keep the bundle's symlinks, exec bits and signature.
+      - name: Package .zip + .dmg
+        working-directory: dist
+        run: |
+          ditto -c -k --keepParent RdpTunnelDesktop.app RdpTunnelDesktop-macos-arm64.zip
+          mkdir dmg && cp -R RdpTunnelDesktop.app dmg/ && ln -s /Applications dmg/Applications
+          hdiutil create -volname "RDP Tunnel Desktop" -srcfolder dmg -format UDZO RdpTunnelDesktop-macos-arm64.dmg
       - uses: actions/upload-artifact@v4
         with:
           name: rdp-tunnel-macos-app
-          path: dist/RdpTunnelDesktop.app
+          path: |
+            dist/RdpTunnelDesktop-macos-arm64.zip
+            dist/RdpTunnelDesktop-macos-arm64.dmg
 
   windows-agent-and-app:
     name: Windows Agent (x64 & ARM64) + Tauri 2 Desktop App
@@ -59,3 +68,55 @@ jobs:
             target/x86_64-pc-windows-msvc/release/win-agent.exe
             target/aarch64-pc-windows-msvc/release/win-agent.exe
             apps/windows/src-tauri/target/release/rdp-tunnel-windows.exe
+
+  release:
+    name: Publish GitHub Release
+    if: startsWith(github.ref, 'refs/tags/v')
+    needs: [rust-core, macos-app, windows-agent-and-app]
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+    env:
+      TAG: ${{ github.ref_name }}
+      GH_TOKEN: ${{ github.token }}
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/download-artifact@v4
+        with:
+          path: artifacts
+      - name: Package release assets
+        run: |
+          set -euo pipefail
+          version=$(sed -n 's/^version = "\(.*\)"$/\1/p' Cargo.toml | head -1)
+          [ "$TAG" = "v$version" ] || { echo "::error::tag $TAG does not match Cargo.toml version $version"; exit 1; }
+          win=artifacts/win-agent-binaries
+          mkdir release
+          cp artifacts/rdp-tunnel-macos-app/* release/
+          cp "$win/apps/windows/src-tauri/target/release/rdp-tunnel-windows.exe" release/
+          cp "$win/target/x86_64-pc-windows-msvc/release/win-agent.exe" release/
+          zip -j release/rdp-tunnel-windows-x64.zip release/rdp-tunnel-windows.exe
+          zip -j release/win-agent-windows-x64.zip release/win-agent.exe
+          zip -j release/win-agent-windows-arm64.zip "$win/target/aarch64-pc-windows-msvc/release/win-agent.exe"
+          (cd release && sha256sum -- * > SHA256SUMS.txt)
+      - name: Create release
+        run: |
+          set -euo pipefail
+          # checkout turns the tag lightweight; refetch it to read the annotation body as release notes.
+          git fetch --force origin "refs/tags/$TAG:refs/tags/$TAG"
+          git for-each-ref "refs/tags/$TAG" --format='%(contents:body)' > notes.md
+          cat >> notes.md <<'EOF'
+
+          ## 下载
+
+          | 文件 | 说明 |
+          |---|---|
+          | `RdpTunnelDesktop-macos-arm64.dmg` | macOS（Apple Silicon）安装镜像 |
+          | `RdpTunnelDesktop-macos-arm64.zip` | macOS 应用压缩包 |
+          | `rdp-tunnel-windows-x64.zip` / `rdp-tunnel-windows.exe` | Windows 控制端（x64） |
+          | `win-agent-windows-x64.zip` / `win-agent.exe` | 被控端 win-agent（x64） |
+          | `win-agent-windows-arm64.zip` | 被控端 win-agent（ARM64） |
+          | `SHA256SUMS.txt` | 以上文件的 SHA-256 校验值 |
+
+          macOS 应用未经公证，首次打开时请右键选择“打开”。
+          EOF
+          gh release create "$TAG" --verify-tag --title "RDP Tunnel Desktop $TAG" --notes-file notes.md release/*
