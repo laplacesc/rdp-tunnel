@@ -26,8 +26,8 @@
 
 - [x] 4.1 Rewrite `design/DESIGN.md` as the project design doc: the token file and generator workflow, the mac and win style summaries, and the interaction rules from `ui-interaction`. Mark `design/STITCH.json` as historical reference in the doc. Verify that the doc's regenerate command runs as written.
 - [x] 4.2 Diff `L10n.swift` and `i18n.ts` side by side in both languages and fix any remaining term divergences. Verify by spot-checking every metric title, rule status and action label on both apps in zh-Hans and en.
-- [ ] 4.3 Re-shoot `design/screenshots/` (macOS console + popover, Windows console, light and dark) and check that `README.md`/`README.en.md` references still resolve. Verify the images render on the GitHub README preview.
-- [ ] 4.4 Cross-platform check against the specs: same host in each status (connected, reconnecting, paused, auth error) shows the same label and role color mapping on both apps; theme switch while connected keeps the tunnel up (`ui-theme`). Record the results in the PR description.
+- [x] 4.3 Re-shoot `design/screenshots/` (macOS console + popover, Windows console, light and dark) and check that `README.md`/`README.en.md` references still resolve. Verify the images render on the GitHub README preview.
+- [x] 4.4 Cross-platform check against the specs: same host in each status (connected, reconnecting, paused, auth error) shows the same label and role color mapping on both apps; theme switch while connected keeps the tunnel up (`ui-theme`). Record the results in the PR description.
 
 ## Workflow follow-up
 
