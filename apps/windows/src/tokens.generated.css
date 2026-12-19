@@ -1,0 +1,191 @@
+/* DO NOT EDIT. Generated from design/tokens.json by scripts/gen-tokens.mjs; edit the JSON and rerun. */
+
+/* Light (default). */
+:root {
+  color-scheme: light;
+  --surface-window: #f3f3f3;
+  --surface-card: #ffffff;
+  --surface-elevated: #0000000f;
+  --surface-sidebar: #ebebeb;
+  --surface-popover: #f9f9f9;
+  --surface-log: #fafafa;
+  --surface-hover: #0000000a;
+  --surface-scrim: #0000004d;
+  --control-fill: #ffffffb3;
+  --control-fill-hover: #f9f9f980;
+  --control-track: #0000000f;
+  --control-selected: #ffffff;
+  --stroke-divider: #0000000f;
+  --stroke-control: #0000001a;
+  --text-primary: #000000e4;
+  --text-secondary: #0000009e;
+  --text-tertiary: #00000072;
+  --text-on-accent: #ffffff;
+  --text-on-warning: #ffffff;
+  --accent: #0067c0;
+  --accent-subtle: #0067c014;
+  --role-neutral: #8a8a8a;
+  --role-neutral-bg: #0000000a;
+  --role-neutral-border: #0000001a;
+  --role-progress: #0067c0;
+  --role-progress-bg: #eff4f9;
+  --role-progress-border: #0067c04d;
+  --role-success: #0f7b0f;
+  --role-success-bg: #dff6dd;
+  --role-success-border: #0f7b0f4d;
+  --role-warning: #9d5d00;
+  --role-warning-bg: #fff4ce;
+  --role-warning-border: #9d5d004d;
+  --role-danger: #c42b1c;
+  --role-danger-bg: #fde7e9;
+  --role-danger-border: #c42b1c4d;
+  --font-sans: "Segoe UI Variable Text", "Segoe UI", system-ui, sans-serif;
+  --font-mono: "Cascadia Mono", Consolas, monospace;
+  --type-title-size: 20px;
+  --type-title-weight: 600;
+  --type-section-size: 14px;
+  --type-section-weight: 600;
+  --type-body-size: 14px;
+  --type-body-weight: 400;
+  --type-caption-size: 12px;
+  --type-caption-weight: 400;
+  --type-metric-size: 14px;
+  --type-metric-weight: 600;
+  --type-mono-small-size: 12px;
+  --type-mono-small-weight: 400;
+  --radius-small: 4px;
+  --radius-control: 4px;
+  --radius-card: 8px;
+  --radius-dialog: 8px;
+  --space-xs: 4px;
+  --space-sm: 8px;
+  --space-md: 12px;
+  --space-lg: 16px;
+  --space-xl: 20px;
+}
+
+/* Dark: OS preference unless the user forced light (data-theme set by the frontend). */
+@media (prefers-color-scheme: dark) {
+  :root:not([data-theme="light"]) {
+    color-scheme: dark;
+    --surface-window: #202020;
+    --surface-card: #2b2b2b;
+    --surface-elevated: #ffffff15;
+    --surface-sidebar: #1c1c1c;
+    --surface-popover: #2c2c2c;
+    --surface-log: #1a1a1a;
+    --surface-hover: #ffffff0f;
+    --surface-scrim: #00000080;
+    --control-fill: #ffffff0f;
+    --control-fill-hover: #ffffff15;
+    --control-track: #ffffff0f;
+    --control-selected: #ffffff15;
+    --stroke-divider: #ffffff15;
+    --stroke-control: #ffffff17;
+    --text-primary: #ffffff;
+    --text-secondary: #ffffffc5;
+    --text-tertiary: #ffffff8b;
+    --text-on-accent: #000000;
+    --text-on-warning: #000000;
+    --accent: #4cc2ff;
+    --accent-subtle: #4cc2ff1a;
+    --role-neutral: #9d9d9d;
+    --role-neutral-bg: #ffffff0f;
+    --role-neutral-border: #ffffff17;
+    --role-progress: #4cc2ff;
+    --role-progress-bg: #1f2c38;
+    --role-progress-border: #4cc2ff4d;
+    --role-success: #6ccb5f;
+    --role-success-bg: #393d1b;
+    --role-success-border: #6ccb5f4d;
+    --role-warning: #fce100;
+    --role-warning-bg: #433519;
+    --role-warning-border: #fce1004d;
+    --role-danger: #ff99a4;
+    --role-danger-bg: #442726;
+    --role-danger-border: #ff99a44d;
+  }
+}
+
+/* Dark: explicit choice. */
+:root[data-theme="dark"] {
+  color-scheme: dark;
+  --surface-window: #202020;
+  --surface-card: #2b2b2b;
+  --surface-elevated: #ffffff15;
+  --surface-sidebar: #1c1c1c;
+  --surface-popover: #2c2c2c;
+  --surface-log: #1a1a1a;
+  --surface-hover: #ffffff0f;
+  --surface-scrim: #00000080;
+  --control-fill: #ffffff0f;
+  --control-fill-hover: #ffffff15;
+  --control-track: #ffffff0f;
+  --control-selected: #ffffff15;
+  --stroke-divider: #ffffff15;
+  --stroke-control: #ffffff17;
+  --text-primary: #ffffff;
+  --text-secondary: #ffffffc5;
+  --text-tertiary: #ffffff8b;
+  --text-on-accent: #000000;
+  --text-on-warning: #000000;
+  --accent: #4cc2ff;
+  --accent-subtle: #4cc2ff1a;
+  --role-neutral: #9d9d9d;
+  --role-neutral-bg: #ffffff0f;
+  --role-neutral-border: #ffffff17;
+  --role-progress: #4cc2ff;
+  --role-progress-bg: #1f2c38;
+  --role-progress-border: #4cc2ff4d;
+  --role-success: #6ccb5f;
+  --role-success-bg: #393d1b;
+  --role-success-border: #6ccb5f4d;
+  --role-warning: #fce100;
+  --role-warning-bg: #433519;
+  --role-warning-border: #fce1004d;
+  --role-danger: #ff99a4;
+  --role-danger-bg: #442726;
+  --role-danger-border: #ff99a44d;
+}
+
+/* Status → role: elements with data-status get --status-fg/-bg/-border. */
+[data-status="idle"] {
+  --status-fg: var(--role-neutral);
+  --status-bg: var(--role-neutral-bg);
+  --status-border: var(--role-neutral-border);
+}
+[data-status="connecting"] {
+  --status-fg: var(--role-progress);
+  --status-bg: var(--role-progress-bg);
+  --status-border: var(--role-progress-border);
+}
+[data-status="connected"] {
+  --status-fg: var(--role-success);
+  --status-bg: var(--role-success-bg);
+  --status-border: var(--role-success-border);
+}
+[data-status="reconnecting"] {
+  --status-fg: var(--role-progress);
+  --status-bg: var(--role-progress-bg);
+  --status-border: var(--role-progress-border);
+}
+[data-status="yielded"] {
+  --status-fg: var(--role-warning);
+  --status-bg: var(--role-warning-bg);
+  --status-border: var(--role-warning-border);
+}
+[data-status="auth_failed"] {
+  --status-fg: var(--role-danger);
+  --status-bg: var(--role-danger-bg);
+  --status-border: var(--role-danger-border);
+}
+[data-status="cert_untrusted"] {
+  --status-fg: var(--role-danger);
+  --status-bg: var(--role-danger-bg);
+  --status-border: var(--role-danger-border);
+}
+[data-status="error"] {
+  --status-fg: var(--role-danger);
+  --status-bg: var(--role-danger-bg);
+  --status-border: var(--role-danger-border);
+}

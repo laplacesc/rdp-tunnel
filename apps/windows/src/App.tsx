@@ -9,7 +9,6 @@ import type {
   HostTelemetry,
   LogEntry,
   RuleKind,
-  TlsPolicy,
 } from "./types";
 import { useI18n, type LanguagePref, type Messages, type ThemePref } from "./i18n";
 
@@ -32,31 +31,77 @@ function formatTime(ms: number): string {
   return d.toTimeString().slice(0, 8);
 }
 
-function badgeForState(s: HostState, t: Messages): { cls: string; label: string } {
+function statusLabel(s: HostState, t: Messages): string {
   switch (s.state) {
     case "idle":
-      return { cls: "badge badge-idle", label: t.status.idle };
+      return t.status.idle;
     case "connecting":
-      return { cls: "badge badge-connecting", label: t.status.connecting };
+      return t.status.connecting;
     case "connected":
-      return { cls: "badge badge-connected", label: t.status.connected };
+      return t.status.connected;
     case "reconnecting":
-      return {
-        cls: "badge badge-connecting",
-        label: t.status.retry(s.attempt, s.next_retry_secs),
-      };
+      return t.status.retry(s.attempt, s.next_retry_secs);
     case "yielded":
-      return {
-        cls: "badge badge-yielded",
-        label: s.auto_reclaim_secs ? t.status.yieldedFor(s.auto_reclaim_secs) : t.status.yielded,
-      };
+      return s.auto_reclaim_secs ? t.status.yieldedFor(s.auto_reclaim_secs) : t.status.yielded;
     case "auth_failed":
-      return { cls: "badge badge-error", label: t.status.authFailed };
+      return t.status.authFailed;
     case "cert_untrusted":
-      return { cls: "badge badge-error", label: t.status.trustCert };
+      return t.status.trustCert;
     case "error":
-      return { cls: "badge badge-error", label: t.status.error };
+      return t.status.error;
   }
+}
+
+type HostModal = null | { mode: "add" } | { mode: "edit"; host: HostProfile };
+type RuleModal = null | { mode: "add" } | { mode: "edit"; rule: ForwardRule };
+type Confirm = null | { kind: "host"; host: HostProfile } | { kind: "rule"; rule: ForwardRule };
+
+const emptyHostForm = { name: "", host: "", port: "3389", username: "", password: "" };
+const emptyRuleForm = {
+  name: "",
+  kind: "tcp" as RuleKind,
+  bind_addr: "127.0.0.1",
+  bind_port: "2222",
+  target_host: "10.0.0.10",
+  target_port: "22",
+};
+
+function ConfirmDialog(props: {
+  title: string;
+  message: string;
+  cancelLabel: string;
+  confirmLabel: string;
+  onCancel: () => void;
+  onConfirm: () => void;
+}) {
+  // Return focus to the opener (e.g. "Delete rule…") so keyboard use continues in the parent dialog.
+  // Captured at first render: by effect time autoFocus has already moved focus to Cancel.
+  const [opener] = useState(() => document.activeElement as HTMLElement | null);
+  useEffect(() => () => opener?.focus(), [opener]);
+  return (
+    <div className="modal-backdrop modal-top">
+      <div
+        className="modal-card modal-confirm"
+        role="alertdialog"
+        aria-modal="true"
+        aria-labelledby="confirm-title"
+        aria-describedby="confirm-message"
+      >
+        <h2 id="confirm-title">{props.title}</h2>
+        <p id="confirm-message" className="text-secondary">
+          {props.message}
+        </p>
+        <div className="actions-row modal-actions">
+          <button className="btn" type="button" autoFocus onClick={props.onCancel}>
+            {props.cancelLabel}
+          </button>
+          <button className="btn btn-danger" type="button" onClick={props.onConfirm}>
+            {props.confirmLabel}
+          </button>
+        </div>
+      </div>
+    </div>
+  );
 }
 
 function emptyTelemetry(hostId: string): HostTelemetry {
@@ -92,28 +137,54 @@ export function App() {
   const [logs, setLogs] = useState<LogEntry[]>([]);
   const [logFilter, setLogFilter] = useState("");
   const [errorMsg, setErrorMsg] = useState<string | null>(null);
-  const [showHostModal, setShowHostModal] = useState(false);
-  const [showRuleModal, setShowRuleModal] = useState(false);
+  const [hostModal, setHostModal] = useState<HostModal>(null);
+  const [ruleModal, setRuleModal] = useState<RuleModal>(null);
+  const [confirm, setConfirm] = useState<Confirm>(null);
 
-  const [hostForm, setHostForm] = useState({
-    name: "",
-    host: "",
-    port: "3389",
-    username: "",
-    domain: "",
-    password: "",
-    tls_policy: "tofu" as TlsPolicy,
-  });
+  // Window-level so Escape still works after focus falls to <body> (e.g. the confirm dialog unmounted).
+  useEffect(() => {
+    const onKey = (e: KeyboardEvent) => {
+      if (e.key !== "Escape") return;
+      if (confirm) setConfirm(null);
+      else if (ruleModal) setRuleModal(null);
+      else if (hostModal) setHostModal(null);
+    };
+    window.addEventListener("keydown", onKey);
+    return () => window.removeEventListener("keydown", onKey);
+  }, [confirm, ruleModal, hostModal]);
+  const [hostForm, setHostForm] = useState(emptyHostForm);
+  const [ruleForm, setRuleForm] = useState(emptyRuleForm);
 
-  const [ruleForm, setRuleForm] = useState({
-    name: "",
-    kind: "tcp" as RuleKind,
-    bind_addr: "127.0.0.1",
-    bind_port: "2222",
-    target_host: "10.0.0.10",
-    target_port: "22",
-    allow_non_loopback: false,
-  });
+  const openHostModal = (m: NonNullable<HostModal>) => {
+    setHostForm(
+      m.mode === "edit"
+        ? {
+            name: m.host.name,
+            host: m.host.host,
+            port: String(m.host.port),
+            username: m.host.username,
+            password: "",
+          }
+        : emptyHostForm
+    );
+    setHostModal(m);
+  };
+
+  const openRuleModal = (m: NonNullable<RuleModal>) => {
+    setRuleForm(
+      m.mode === "edit"
+        ? {
+            name: m.rule.name,
+            kind: m.rule.kind,
+            bind_addr: m.rule.bind_addr,
+            bind_port: String(m.rule.bind_port),
+            target_host: m.rule.target_host || emptyRuleForm.target_host,
+            target_port: m.rule.target_port ? String(m.rule.target_port) : emptyRuleForm.target_port,
+          }
+        : emptyRuleForm
+    );
+    setRuleModal(m);
+  };
 
   const refresh = async () => {
     try {
@@ -177,34 +248,30 @@ export function App() {
 
   const handleSaveHost = async (e: React.FormEvent) => {
     e.preventDefault();
-    const profile: HostProfile = {
-      id: crypto.randomUUID(),
+    if (!hostModal) return;
+    const fields = {
       name: hostForm.name.trim() || hostForm.host.trim(),
       host: hostForm.host.trim(),
       port: Number(hostForm.port) || 3389,
       username: hostForm.username.trim(),
-      domain: hostForm.domain.trim() || null,
-      tls_policy: hostForm.tls_policy,
-      pinned_cert_sha256: null,
-      yield_policy: { mode: "wait_manual" },
-      auto_connect: false,
-      rules: [],
     };
+    // Edit keeps the id and every field the form does not show.
+    const profile: HostProfile =
+      hostModal.mode === "edit"
+        ? { ...hostModal.host, ...fields }
+        : {
+            id: crypto.randomUUID(),
+            ...fields,
+            domain: null,
+            tls_policy: "tofu",
+            pinned_cert_sha256: null,
+            yield_policy: { mode: "wait_manual" },
+            auto_connect: false,
+            rules: [],
+          };
     try {
-      await invoke("upsert_host", {
-        profile,
-        password: hostForm.password || null,
-      });
-      setShowHostModal(false);
-      setHostForm({
-        name: "",
-        host: "",
-        port: "3389",
-        username: "",
-        domain: "",
-        password: "",
-        tls_policy: "tofu",
-      });
+      await invoke("upsert_host", { profile, password: hostForm.password || null });
+      setHostModal(null);
       setSelectedHostId(profile.id);
       await refresh();
     } catch (err) {
@@ -212,11 +279,15 @@ export function App() {
     }
   };
 
-  const handleAddRule = async (e: React.FormEvent) => {
+  const saveRules = async (hostId: string, rules: ForwardRule[]) => {
+    await invoke("set_host_rules", { hostId, rules });
+    await refresh();
+  };
+
+  const handleSaveRule = async (e: React.FormEvent) => {
     e.preventDefault();
-    if (!selectedHost) return;
-    const rule: ForwardRule = {
-      id: crypto.randomUUID(),
+    if (!selectedHost || !ruleModal) return;
+    const fields = {
       name:
         ruleForm.name.trim() ||
         (ruleForm.kind === "socks5" ? "SOCKS5" : `TCP ${ruleForm.bind_port}`),
@@ -225,16 +296,36 @@ export function App() {
       bind_port: Number(ruleForm.bind_port) || 2222,
       target_host: ruleForm.kind === "tcp" ? ruleForm.target_host.trim() : "",
       target_port: ruleForm.kind === "tcp" ? Number(ruleForm.target_port) || 22 : 0,
-      enabled: true,
-      allow_non_loopback: ruleForm.allow_non_loopback,
     };
+    const rules =
+      ruleModal.mode === "edit"
+        ? selectedHost.rules.map((r) => (r.id === ruleModal.rule.id ? { ...r, ...fields } : r))
+        : [
+            ...selectedHost.rules,
+            { id: crypto.randomUUID(), ...fields, enabled: true, allow_non_loopback: false },
+          ];
     try {
-      await invoke("set_host_rules", {
-        hostId: selectedHost.id,
-        rules: [...selectedHost.rules, rule],
-      });
-      setShowRuleModal(false);
-      await refresh();
+      await saveRules(selectedHost.id, rules);
+      setRuleModal(null);
+    } catch (err) {
+      setErrorMsg(String(err));
+    }
+  };
+
+  const handleConfirmDelete = async () => {
+    const c = confirm;
+    if (!c || !selectedHost) return;
+    // Close first: the error banner sits behind the modals.
+    setConfirm(null);
+    setHostModal(null);
+    setRuleModal(null);
+    try {
+      if (c.kind === "host") {
+        await invoke("delete_host", { hostId: c.host.id });
+        await refresh(); // selection falls back to the first remaining host
+      } else {
+        await saveRules(selectedHost.id, selectedHost.rules.filter((r) => r.id !== c.rule.id));
+      }
     } catch (err) {
       setErrorMsg(String(err));
     }
@@ -253,40 +344,22 @@ export function App() {
     }
   };
 
-  const removeRule = async (ruleId: string) => {
-    if (!selectedHost) return;
-    const updated = selectedHost.rules.filter((r) => r.id !== ruleId);
-    try {
-      await invoke("set_host_rules", { hostId: selectedHost.id, rules: updated });
-      await refresh();
-    } catch (err) {
-      setErrorMsg(String(err));
-    }
-  };
-
+  const hostLogs = useMemo(
+    () => logs.filter((e) => !selectedHost || !e.host_id || e.host_id === selectedHost.id),
+    [logs, selectedHost]
+  );
   const filteredLogs = useMemo(() => {
     const q = logFilter.toLowerCase();
-    return logs
-      .filter((entry) => {
-        const hostOk = !selectedHost || !entry.host_id || entry.host_id === selectedHost.id;
-        const textOk = !q || entry.message.toLowerCase().includes(q);
-        return hostOk && textOk;
-      })
-      .slice(-120);
-  }, [logs, logFilter, selectedHost]);
+    return (q ? hostLogs.filter((e) => e.message.toLowerCase().includes(q)) : hostLogs).slice(-120);
+  }, [hostLogs, logFilter]);
+  const latestLog = hostLogs[hostLogs.length - 1];
 
   return (
     <div className="app-shell">
       <aside className="sidebar">
         <div className="sidebar-header">
-          <span className="serif-title" style={{ fontSize: 15 }}>
-            {t.hosts}
-          </span>
-          <button
-            className="btn btn-sm"
-            type="button"
-            onClick={() => setShowHostModal(true)}
-          >
+          <h2 className="sidebar-title">{t.hosts}</h2>
+          <button className="btn btn-sm" type="button" onClick={() => openHostModal({ mode: "add" })}>
             {t.add}
           </button>
         </div>
@@ -294,7 +367,6 @@ export function App() {
         <div className="sidebar-list">
           {hosts.map((host) => {
             const tel = telemetryMap[host.id] ?? emptyTelemetry(host.id);
-            const b = badgeForState(tel.state, t);
             return (
               <button
                 key={host.id}
@@ -304,13 +376,13 @@ export function App() {
               >
                 <div className="host-item-meta">
                   <span className="host-name">{host.name}</span>
-                  <span className="mono text-secondary" style={{ fontSize: 11.5 }}>
+                  <span className="mono text-secondary host-addr">
                     {host.host}:{host.port}
                   </span>
                 </div>
-                <span className={b.cls}>
+                <span className="badge" data-status={tel.state.state}>
                   <span className="badge-dot" />
-                  {b.label}
+                  {statusLabel(tel.state, t)}
                 </span>
               </button>
             );
@@ -366,13 +438,9 @@ export function App() {
 
       <main className="detail-pane">
         {errorMsg && (
-          <div className="banner banner-red">
+          <div className="banner banner-danger" role="alert">
             <span>{errorMsg}</span>
-            <button
-              className="btn btn-sm"
-              type="button"
-              onClick={() => setErrorMsg(null)}
-            >
+            <button className="btn btn-sm" type="button" onClick={() => setErrorMsg(null)}>
               {t.dismiss}
             </button>
           </div>
@@ -380,17 +448,9 @@ export function App() {
 
         {!selectedHost || !selectedTel ? (
           <div className="empty-state">
-            <h1 className="serif-title" style={{ fontSize: 22 }}>
-              {t.emptyTitle}
-            </h1>
-            <p className="text-secondary" style={{ maxWidth: 420 }}>
-              {t.emptyBody}
-            </p>
-            <button
-              className="btn btn-primary"
-              type="button"
-              onClick={() => setShowHostModal(true)}
-            >
+            <h1>{t.emptyTitle}</h1>
+            <p className="text-secondary empty-body">{t.emptyBody}</p>
+            <button className="btn btn-primary" type="button" onClick={() => openHostModal({ mode: "add" })}>
               {t.addWindowsHost}
             </button>
           </div>
@@ -400,18 +460,25 @@ export function App() {
               <div>
                 <div className="header-title-row">
                   <h1>{selectedHost.name}</h1>
-                  <span className={badgeForState(selectedTel.state, t).cls}>
+                  <span className="badge" data-status={selectedTel.state.state}>
                     <span className="badge-dot" />
-                    {badgeForState(selectedTel.state, t).label}
+                    {statusLabel(selectedTel.state, t)}
                   </span>
                 </div>
-                <div className="mono text-secondary" style={{ marginTop: 4, fontSize: 12 }}>
+                <div className="mono text-secondary header-sub">
                   {selectedHost.username}@{selectedHost.host}:{selectedHost.port} · TLS:{" "}
-                  {selectedHost.tls_policy.toUpperCase()}
+                  {t.tls[selectedHost.tls_policy]}
                 </div>
               </div>
 
               <div className="actions-row">
+                <button
+                  className="btn"
+                  type="button"
+                  onClick={() => openHostModal({ mode: "edit", host: selectedHost })}
+                >
+                  {t.edit}
+                </button>
                 {isRunning ? (
                   <button
                     className="btn"
@@ -439,20 +506,18 @@ export function App() {
             </header>
 
             {selectedTel.state.state === "yielded" && (
-              <div className="banner banner-orange">
+              <div className="banner banner-warning">
                 <div>
-                  <strong style={{ color: "var(--status-orange)" }}>
-                    {t.yieldedTitle}
-                  </strong>
-                  <div className="text-secondary" style={{ marginTop: 2, fontSize: 12 }}>
-                    {selectedTel.state.reason}
-                  </div>
+                  <strong>{t.yieldedTitle}</strong>
+                  <div className="text-secondary banner-sub">{selectedTel.state.reason}</div>
                 </div>
                 <button
-                  className="btn btn-orange btn-sm"
+                  className="btn btn-warning btn-sm"
                   type="button"
                   onClick={() =>
-                    void invoke("connect_host", { hostId: selectedHost.id })
+                    void invoke("connect_host", { hostId: selectedHost.id }).catch((e) =>
+                      setErrorMsg(String(e))
+                    )
                   }
                 >
                   {t.reconnectNow}
@@ -461,10 +526,10 @@ export function App() {
             )}
 
             {selectedTel.state.state === "cert_untrusted" && (
-              <div className="banner banner-red">
+              <div className="banner banner-danger">
                 <div>
                   <strong>{t.untrustedCert}</strong>
-                  <div className="mono text-secondary" style={{ fontSize: 11.5, marginTop: 2 }}>
+                  <div className="mono text-secondary banner-sub">
                     SHA-256: {selectedTel.state.sha256}
                   </div>
                 </div>
@@ -473,11 +538,15 @@ export function App() {
                   type="button"
                   onClick={async () => {
                     if (selectedTel.state.state !== "cert_untrusted") return;
-                    await invoke("trust_certificate", {
-                      hostId: selectedHost.id,
-                      sha256: selectedTel.state.sha256,
-                    });
-                    await invoke("connect_host", { hostId: selectedHost.id });
+                    try {
+                      await invoke("trust_certificate", {
+                        hostId: selectedHost.id,
+                        sha256: selectedTel.state.sha256,
+                      });
+                      await invoke("connect_host", { hostId: selectedHost.id });
+                    } catch (e) {
+                      setErrorMsg(String(e));
+                    }
                   }}
                 >
                   {t.trustAndPin}
@@ -512,42 +581,38 @@ export function App() {
               </div>
             </section>
 
-            <section>
+            <section className="rules-section">
               <div className="section-header">
                 <h2>{t.forwardingRules}</h2>
-                <button
-                  className="btn btn-sm"
-                  type="button"
-                  onClick={() => setShowRuleModal(true)}
-                >
+                <button className="btn btn-sm" type="button" onClick={() => openRuleModal({ mode: "add" })}>
                   {t.addRuleButton}
                 </button>
               </div>
 
               <div className="card-surface">
                 {selectedHost.rules.length === 0 ? (
-                  <div className="text-secondary" style={{ padding: 18, textAlign: "center" }}>
-                    {t.noRules}
-                  </div>
+                  <div className="text-secondary rules-empty">{t.noRules}</div>
                 ) : (
                   selectedHost.rules.map((rule) => {
                     const rt = selectedTel.rules[rule.id];
                     return (
                       <div key={rule.id} className="rule-row">
                         <div className="rule-left">
-                          <input
-                            type="checkbox"
-                            checked={rule.enabled}
-                            onChange={() => void toggleRule(rule)}
+                          <button
+                            type="button"
+                            role="switch"
+                            className="switch"
+                            aria-checked={rule.enabled}
+                            aria-label={rule.name}
+                            title={rule.name}
+                            onClick={() => void toggleRule(rule)}
                           />
                           <div>
-                            <div style={{ display: "flex", gap: 6, alignItems: "center" }}>
+                            <div className="rule-title">
                               <strong>{rule.name}</strong>
-                              <span className="kind-pill mono">
-                                {rule.kind.toUpperCase()}
-                              </span>
+                              <span className="kind-pill mono">{rule.kind.toUpperCase()}</span>
                             </div>
-                            <div className="mono text-secondary" style={{ fontSize: 11.5 }}>
+                            <div className="mono text-secondary rule-addr">
                               {rule.kind === "socks5"
                                 ? `${rule.bind_addr}:${rule.bind_port} → ${t.dynamicSocks}`
                                 : `${rule.bind_addr}:${rule.bind_port} → ${rule.target_host}:${rule.target_port}`}
@@ -555,22 +620,13 @@ export function App() {
                           </div>
                         </div>
 
-                        <div style={{ display: "flex", alignItems: "center", gap: 14 }}>
+                        <div className="rule-right">
                           {rt && (
-                            <div style={{ textAlign: "right" }} className="mono">
-                              <div
-                                style={{
-                                  fontSize: 11.5,
-                                  color: rt.listening
-                                    ? "var(--status-green)"
-                                    : "var(--text-tertiary)",
-                                }}
-                              >
-                                {rt.listening
-                                  ? t.listening(rt.active_connections)
-                                  : t.stopped}
+                            <div className="rule-stats mono">
+                              <div className={rt.listening ? "rule-listening" : "text-tertiary"}>
+                                {rt.listening ? t.listening(rt.active_connections) : t.stopped}
                               </div>
-                              <div className="text-tertiary" style={{ fontSize: 11 }}>
+                              <div className="text-tertiary">
                                 ↑ {formatBytes(rt.bytes_tx)} · ↓ {formatBytes(rt.bytes_rx)}
                               </div>
                             </div>
@@ -578,9 +634,9 @@ export function App() {
                           <button
                             className="btn btn-sm"
                             type="button"
-                            onClick={() => void removeRule(rule.id)}
+                            onClick={() => openRuleModal({ mode: "edit", rule })}
                           >
-                            {t.remove}
+                            {t.edit}
                           </button>
                         </div>
                       </div>
@@ -590,12 +646,26 @@ export function App() {
               </div>
             </section>
 
-            <section>
-              <div className="section-header">
+            <details className="log-panel">
+              <summary>
                 <h2>{t.diagnosticLogs}</h2>
+                <span className="log-latest mono">
+                  {latestLog ? (
+                    <>
+                      <span className="text-tertiary">{formatTime(latestLog.timestamp_ms)}</span>
+                      <span className={`log-level level-${latestLog.level}`}>{LEVEL_TAG[latestLog.level]}</span>
+                      <span className="log-latest-msg">{latestLog.message}</span>
+                    </>
+                  ) : (
+                    <span className="text-tertiary">{t.noLogEntries}</span>
+                  )}
+                </span>
+              </summary>
+              <div className="log-body">
                 <div className="actions-row">
                   <input
                     className="input"
+                    aria-label={t.filterLogs}
                     placeholder={t.filterLogs}
                     value={logFilter}
                     onChange={(e) => setLogFilter(e.target.value)}
@@ -604,60 +674,57 @@ export function App() {
                     className="btn btn-sm"
                     type="button"
                     onClick={async () => {
-                      const text = await invoke<string>("export_logs", {
-                        hostId: selectedHost.id,
-                      });
-                      await navigator.clipboard.writeText(text);
+                      try {
+                        const text = await invoke<string>("export_logs", { hostId: selectedHost.id });
+                        await navigator.clipboard.writeText(text);
+                      } catch (e) {
+                        setErrorMsg(String(e));
+                      }
                     }}
                   >
                     {t.copyRedacted}
                   </button>
                 </div>
+                <div className="log-drawer mono">
+                  {filteredLogs.map((entry, i) => (
+                    <div key={`${entry.timestamp_ms}-${i}`} className="log-line">
+                      <span className="log-time text-tertiary">{formatTime(entry.timestamp_ms)}</span>
+                      <span className={`log-level level-${entry.level}`}>{LEVEL_TAG[entry.level]}</span>
+                      <span className="log-msg">{entry.message}</span>
+                    </div>
+                  ))}
+                </div>
               </div>
-
-              <div className="log-drawer mono">
-                {filteredLogs.map((entry, i) => (
-                  <div key={`${entry.timestamp_ms}-${i}`} className="log-line">
-                    <span className="log-time text-tertiary">{formatTime(entry.timestamp_ms)}</span>
-                    <span
-                      className="log-level"
-                      style={{
-                        color:
-                          entry.level === "error"
-                            ? "var(--status-red)"
-                            : entry.level === "warn"
-                            ? "var(--status-orange)"
-                            : "var(--accent-blue)",
-                      }}
-                    >
-                      {LEVEL_TAG[entry.level]}
-                    </span>
-                    <span className="log-msg">{entry.message}</span>
-                  </div>
-                ))}
-              </div>
-            </section>
+            </details>
           </>
         )}
       </main>
 
-      {showHostModal && (
+      {hostModal && (
         <div className="modal-backdrop">
-          <form className="modal-card" onSubmit={handleSaveHost}>
-            <h2 className="serif-title" style={{ fontSize: 16 }}>
-              {t.addHostTitle}
-            </h2>
+          <form
+            className="modal-card"
+            role="dialog"
+            aria-modal="true"
+            aria-labelledby="host-modal-title"
+            onSubmit={handleSaveHost}
+          >
+            <h2 id="host-modal-title">{hostModal.mode === "edit" ? t.editHostTitle : t.addHostTitle}</h2>
+            <div className="field-list">
             <div className="field">
-              <label>{t.displayName}</label>
+              <label htmlFor="hf-name">{t.displayName}</label>
               <input
+                id="hf-name"
                 className="input"
+                autoFocus
                 value={hostForm.name}
                 onChange={(e) => setHostForm({ ...hostForm, name: e.target.value })}
               />
             </div>
             <div className="field">
-              <label>{t.hostOrIp}</label>
+              <label htmlFor="hf-host">{t.hostOrIp}</label>
               <input
+                id="hf-host"
                 className="input"
                 required
                 value={hostForm.host}
@@ -665,16 +732,18 @@ export function App() {
               />
             </div>
             <div className="field">
-              <label>{t.rdpPort}</label>
+              <label htmlFor="hf-port">{t.rdpPort}</label>
               <input
+                id="hf-port"
                 className="input"
                 value={hostForm.port}
                 onChange={(e) => setHostForm({ ...hostForm, port: e.target.value })}
               />
             </div>
             <div className="field">
-              <label>{t.username}</label>
+              <label htmlFor="hf-user">{t.username}</label>
               <input
+                id="hf-user"
                 className="input"
                 required
                 value={hostForm.username}
@@ -682,47 +751,66 @@ export function App() {
               />
             </div>
             <div className="field">
-              <label>{t.passwordEncrypted}</label>
+              <label htmlFor="hf-pass">{t.passwordEncrypted}</label>
               <input
+                id="hf-pass"
                 className="input"
                 type="password"
+                placeholder={hostModal.mode === "edit" ? t.passwordKeep : undefined}
                 value={hostForm.password}
                 onChange={(e) => setHostForm({ ...hostForm, password: e.target.value })}
               />
             </div>
-            <div className="actions-row" style={{ justifyContent: "flex-end" }}>
-              <button
-                className="btn"
-                type="button"
-                onClick={() => setShowHostModal(false)}
-              >
+            </div>
+            {hostModal.mode === "edit" && (
+              <div className="danger-zone">
+                <button
+                  className="btn btn-danger-text"
+                  type="button"
+                  onClick={() => setConfirm({ kind: "host", host: hostModal.host })}
+                >
+                  {t.deleteHost}
+                </button>
+                <p className="text-secondary">{t.deleteHostNote}</p>
+              </div>
+            )}
+            <div className="actions-row modal-actions">
+              <button className="btn" type="button" onClick={() => setHostModal(null)}>
                 {t.cancel}
               </button>
               <button className="btn btn-primary" type="submit">
-                {t.saveHost}
+                {t.save}
               </button>
             </div>
           </form>
         </div>
       )}
 
-      {showRuleModal && (
+      {ruleModal && (
         <div className="modal-backdrop">
-          <form className="modal-card" onSubmit={handleAddRule}>
-            <h2 className="serif-title" style={{ fontSize: 16 }}>
-              {t.addRuleTitle}
-            </h2>
+          <form
+            className="modal-card"
+            role="dialog"
+            aria-modal="true"
+            aria-labelledby="rule-modal-title"
+            onSubmit={handleSaveRule}
+          >
+            <h2 id="rule-modal-title">{ruleModal.mode === "edit" ? t.editRuleTitle : t.addRuleTitle}</h2>
+            <div className="field-list">
             <div className="field">
-              <label>{t.ruleName}</label>
+              <label htmlFor="rf-name">{t.ruleName}</label>
               <input
+                id="rf-name"
                 className="input"
+                autoFocus
                 value={ruleForm.name}
                 onChange={(e) => setRuleForm({ ...ruleForm, name: e.target.value })}
               />
             </div>
             <div className="field">
-              <label>{t.kind}</label>
+              <label htmlFor="rf-kind">{t.kind}</label>
               <select
+                id="rf-kind"
                 className="input"
                 value={ruleForm.kind}
                 onChange={(e) =>
@@ -734,16 +822,18 @@ export function App() {
               </select>
             </div>
             <div className="field">
-              <label>{t.localBindAddress}</label>
+              <label htmlFor="rf-addr">{t.localBindAddress}</label>
               <input
+                id="rf-addr"
                 className="input"
                 value={ruleForm.bind_addr}
                 onChange={(e) => setRuleForm({ ...ruleForm, bind_addr: e.target.value })}
               />
             </div>
             <div className="field">
-              <label>{t.localBindPort}</label>
+              <label htmlFor="rf-port">{t.localBindPort}</label>
               <input
+                id="rf-port"
                 className="input"
                 value={ruleForm.bind_port}
                 onChange={(e) => setRuleForm({ ...ruleForm, bind_port: e.target.value })}
@@ -752,8 +842,9 @@ export function App() {
             {ruleForm.kind === "tcp" && (
               <>
                 <div className="field">
-                  <label>{t.remoteTargetHost}</label>
+                  <label htmlFor="rf-thost">{t.remoteTargetHost}</label>
                   <input
+                    id="rf-thost"
                     className="input"
                     value={ruleForm.target_host}
                     onChange={(e) =>
@@ -762,8 +853,9 @@ export function App() {
                   />
                 </div>
                 <div className="field">
-                  <label>{t.remoteTargetPort}</label>
+                  <label htmlFor="rf-tport">{t.remoteTargetPort}</label>
                   <input
+                    id="rf-tport"
                     className="input"
                     value={ruleForm.target_port}
                     onChange={(e) =>
@@ -773,20 +865,44 @@ export function App() {
                 </div>
               </>
             )}
-            <div className="actions-row" style={{ justifyContent: "flex-end" }}>
-              <button
-                className="btn"
-                type="button"
-                onClick={() => setShowRuleModal(false)}
-              >
+            </div>
+            {ruleModal.mode === "edit" && (
+              <div className="danger-zone">
+                <button
+                  className="btn btn-danger-text"
+                  type="button"
+                  onClick={() => setConfirm({ kind: "rule", rule: ruleModal.rule })}
+                >
+                  {t.deleteRule}
+                </button>
+                <p className="text-secondary">{t.deleteRuleNote}</p>
+              </div>
+            )}
+            <div className="actions-row modal-actions">
+              <button className="btn" type="button" onClick={() => setRuleModal(null)}>
                 {t.cancel}
               </button>
               <button className="btn btn-primary" type="submit">
-                {t.addRule}
+                {ruleModal.mode === "edit" ? t.save : t.addRule}
               </button>
             </div>
           </form>
         </div>
+      )}
+
+      {confirm && (
+        <ConfirmDialog
+          title={confirm.kind === "host" ? t.confirmHostTitle : t.confirmRuleTitle}
+          message={
+            confirm.kind === "host"
+              ? t.confirmHostMessage(confirm.host.name, confirm.host.host, confirm.host.port)
+              : t.confirmRuleMessage(confirm.rule.name, confirm.rule.bind_addr, confirm.rule.bind_port)
+          }
+          cancelLabel={t.cancel}
+          confirmLabel={t.delete}
+          onCancel={() => setConfirm(null)}
+          onConfirm={() => void handleConfirmDelete()}
+        />
       )}
     </div>
   );

@@ -78,10 +78,12 @@ struct L10n: Sendable {
     let dynamicSocks5: String
     let listening: @Sendable (_ active: UInt32) -> String
     let stopped: String
-    let editRule: String
-    let deleteRule: String
-    let editHostMenu: String
-    let deleteHostMenu: String
+    let addHost: String
+    let noLogEntries: String
+    let deleteHostAction: String
+    let deleteHostNote: String
+    let deleteRuleAction: String
+    let deleteRuleNote: String
 
     // Host sheet
     let addHostTitle: String
@@ -206,10 +208,12 @@ struct L10n: Sendable {
         dynamicSocks5: "dynamic SOCKS5",
         listening: { "Listening · \($0) active" },
         stopped: "Stopped",
-        editRule: "Edit Rule",
-        deleteRule: "Delete Rule",
-        editHostMenu: "Edit Host...",
-        deleteHostMenu: "Delete Host...",
+        addHost: "Add Host",
+        noLogEntries: "No log entries",
+        deleteHostAction: "Delete Host…",
+        deleteHostNote: "Disconnects the tunnel and removes all of this host's forwarding rules.",
+        deleteRuleAction: "Delete Rule…",
+        deleteRuleNote: "Stops listening on this port and removes the rule.",
         addHostTitle: "Add Windows RDP Host",
         editHostTitle: "Edit Host",
         displayName: "Display Name",
@@ -309,7 +313,7 @@ struct L10n: Sendable {
         metricActiveStreams: "活动数据流",
         metricUplink: "上行 (TX)",
         metricDownlink: "下行 (RX)",
-        metricAgentGen: "Agent 实例",
+        metricAgentGen: "Agent 代次",
         forwardingRules: "转发规则",
         addRulePlus: "+ 添加规则",
         noRules: "尚无 TCP 或 SOCKS5 转发规则。",
@@ -318,12 +322,14 @@ struct L10n: Sendable {
         copied: "已复制",
         copyRedacted: "复制（已脱敏）",
         dynamicSocks5: "动态 SOCKS5",
-        listening: { "监听中 · \($0) 个活动" },
+        listening: { "监听中 · \($0) 个连接" },
         stopped: "已停止",
-        editRule: "编辑规则",
-        deleteRule: "删除规则",
-        editHostMenu: "编辑主机…",
-        deleteHostMenu: "删除主机…",
+        addHost: "添加主机",
+        noLogEntries: "暂无日志",
+        deleteHostAction: "删除此主机…",
+        deleteHostNote: "将断开隧道，并删除该主机的全部转发规则。",
+        deleteRuleAction: "删除此规则…",
+        deleteRuleNote: "将停止该端口的监听，并删除此规则。",
         addHostTitle: "添加 Windows RDP 主机",
         editHostTitle: "编辑主机",
         displayName: "显示名称",
@@ -353,12 +359,12 @@ struct L10n: Sendable {
         socks5Proxy: "SOCKS5 代理",
         localBindAddress: "本地绑定地址",
         localBindPort: "本地绑定端口",
-        remoteTargetHost: "远端目标主机",
-        remoteTargetPort: "远端目标端口",
+        remoteTargetHost: "远程目标主机",
+        remoteTargetPort: "远程目标端口",
         nonLoopbackBind: "非回环绑定",
         allowLanBind: "允许 0.0.0.0 / 局域网绑定",
         addRule: "添加规则",
-        tcpTargetHostEmpty: "TCP 规则的远端目标主机不能为空。",
+        tcpTargetHostEmpty: "TCP 规则的远程目标主机不能为空。",
         coreInitFailed: { "隧道核心初始化失败：\($0)" },
         coreNotInitialized: "隧道核心未初始化。",
         launchAtLoginFailed: { "更新“登录时启动”失败：\($0)" },
@@ -393,7 +399,7 @@ struct UiPrefsPickers: View {
                 themeSegment(.dark, icon: "moon", name: t.dark)
             }
             .padding(2)
-            .background(VibrancyTokens.overlay.opacity(0.06), in: RoundedRectangle(cornerRadius: 6))
+            .background(DesignTokens.controlTrack, in: RoundedRectangle(cornerRadius: 6))
             .animation(.easeOut(duration: 0.2), value: store.themePref)
 
             Spacer(minLength: 0)
@@ -416,7 +422,7 @@ struct UiPrefsPickers: View {
             .buttonStyle(.plain)
             .menuIndicator(.hidden)
             .fixedSize()
-            .foregroundStyle(VibrancyTokens.textSecondary)
+            .foregroundStyle(DesignTokens.textSecondary)
             .help("\(t.language): \(languageName(store.languagePref))")
             .accessibilityLabel(t.language)
             .accessibilityValue(languageName(store.languagePref))
@@ -439,10 +445,10 @@ struct UiPrefsPickers: View {
             Image(systemName: icon)
                 .font(.system(size: 11, weight: .medium))
                 .frame(width: 24, height: 18)
-                .foregroundStyle(selected ? VibrancyTokens.textPrimary : VibrancyTokens.textTertiary)
+                .foregroundStyle(selected ? DesignTokens.textPrimary : DesignTokens.textTertiary)
                 .background {
                     if selected {
-                        RoundedRectangle(cornerRadius: 4).fill(VibrancyTokens.segmentSelected)
+                        RoundedRectangle(cornerRadius: 4).fill(DesignTokens.controlSelected)
                     }
                 }
                 .contentShape(Rectangle())

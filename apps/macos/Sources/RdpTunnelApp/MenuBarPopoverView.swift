@@ -48,43 +48,32 @@ struct StateBadge: View {
         }
     }
 
-    private var dotColor: Color {
+    /// Role from the shared status map in design/tokens.json, keyed by the core's state name.
+    private var role: StatusRole {
+        let key: String
         switch state {
-        case .idle:
-            return VibrancyTokens.systemGray
-        case .connecting, .reconnecting:
-            return VibrancyTokens.systemBlue
-        case .connected:
-            return VibrancyTokens.systemGreen
-        case .yielded:
-            return VibrancyTokens.systemOrange
-        case .authFailed, .certUntrusted, .error:
-            return VibrancyTokens.systemRed
+        case .idle: key = "idle"
+        case .connecting: key = "connecting"
+        case .connected: key = "connected"
+        case .reconnecting: key = "reconnecting"
+        case .yielded: key = "yielded"
+        case .authFailed: key = "auth_failed"
+        case .certUntrusted: key = "cert_untrusted"
+        case .error: key = "error"
         }
+        return DesignTokens.statusRole[key] ?? .neutral
     }
+
+    private var dotColor: Color { DesignTokens.color(role) }
 
     // Badge text stays primary so contrast never depends on green/orange over a light ground.
     private var textColor: Color {
-        VibrancyTokens.textPrimary
+        DesignTokens.textPrimary
     }
 
-    private var backgroundColor: Color {
-        switch state {
-        case .idle:
-            return VibrancyTokens.systemGray.opacity(0.20)
-        default:
-            return dotColor.opacity(0.16)
-        }
-    }
+    private var backgroundColor: Color { DesignTokens.background(role) }
 
-    private var borderColor: Color {
-        switch state {
-        case .idle:
-            return VibrancyTokens.systemGray.opacity(0.38)
-        default:
-            return dotColor.opacity(0.35)
-        }
-    }
+    private var borderColor: Color { DesignTokens.border(role) }
 }
 
 struct MenuBarPopoverView: View {
@@ -98,34 +87,34 @@ struct MenuBarPopoverView: View {
             HStack {
                 VStack(alignment: .leading, spacing: 2) {
                     Text("RDP Tunnel")
-                        .font(VibrancyTokens.serifSection)
-                        .foregroundStyle(VibrancyTokens.textPrimary)
+                        .font(DesignTokens.fontSection)
+                        .foregroundStyle(DesignTokens.textPrimary)
                     Text(t.popoverSummary(store.connectedHostCount, store.totalActiveStreams))
-                        .font(VibrancyTokens.monoSmall)
+                        .font(DesignTokens.fontMonoSmall)
                         .monospacedDigit()
-                        .foregroundStyle(VibrancyTokens.textSecondary)
+                        .foregroundStyle(DesignTokens.textSecondary)
                 }
                 Spacer()
                 Button(t.console) {
                     openConsole()
                 }
                 .buttonStyle(.borderedProminent)
-                .tint(VibrancyTokens.systemBlue)
+                .tint(DesignTokens.accent)
                 .controlSize(.small)
             }
             .padding(14)
 
-            Divider().overlay(VibrancyTokens.hairline)
+            Divider().overlay(DesignTokens.strokeDivider)
 
             if let err = store.errorBanner {
                 HStack(alignment: .top, spacing: 8) {
                     Image(systemName: "exclamationmark.triangle.fill")
                         .font(.system(size: 11.5))
-                        .foregroundStyle(VibrancyTokens.systemRed)
+                        .foregroundStyle(DesignTokens.roleDanger)
                         .padding(.top, 1)
                     Text(err)
                         .font(.system(size: 11.5))
-                        .foregroundStyle(VibrancyTokens.textPrimary)
+                        .foregroundStyle(DesignTokens.textPrimary)
                         .fixedSize(horizontal: false, vertical: true)
                     Spacer(minLength: 4)
                     Button {
@@ -133,18 +122,19 @@ struct MenuBarPopoverView: View {
                     } label: {
                         Image(systemName: "xmark")
                             .font(.system(size: 10, weight: .semibold))
-                            .foregroundStyle(VibrancyTokens.textSecondary)
+                            .foregroundStyle(DesignTokens.textSecondary)
                     }
                     .buttonStyle(.plain)
                     .help(t.dismiss)
+                    .accessibilityLabel(t.dismiss)
                 }
                 .padding(.horizontal, 12)
                 .padding(.vertical, 9)
-                .background(VibrancyTokens.systemRed.opacity(0.16))
+                .background(DesignTokens.roleDangerBg)
                 .overlay(
                     Rectangle()
                         .frame(height: 1)
-                        .foregroundStyle(VibrancyTokens.systemRed.opacity(0.32)),
+                        .foregroundStyle(DesignTokens.roleDangerBorder),
                     alignment: .bottom
                 )
             }
@@ -153,15 +143,15 @@ struct MenuBarPopoverView: View {
                 HStack(alignment: .center, spacing: 8) {
                     Image(systemName: "lock.trianglebadge.exclamationmark.fill")
                         .font(.system(size: 13))
-                        .foregroundStyle(VibrancyTokens.systemOrange)
+                        .foregroundStyle(DesignTokens.roleWarning)
                     VStack(alignment: .leading, spacing: 2) {
                         Text(t.certTrustRequired)
                             .font(.system(size: 12, weight: .semibold))
-                            .foregroundStyle(VibrancyTokens.systemOrange)
+                            .foregroundStyle(DesignTokens.roleWarning)
                         Text(prompt.endpoint)
-                            .font(VibrancyTokens.monoSmall)
+                            .font(DesignTokens.fontMonoSmall)
                             .monospacedDigit()
-                            .foregroundStyle(VibrancyTokens.textSecondary)
+                            .foregroundStyle(DesignTokens.textSecondary)
                             .lineLimit(1)
                     }
                     Spacer(minLength: 4)
@@ -170,15 +160,15 @@ struct MenuBarPopoverView: View {
                     }
                     .controlSize(.mini)
                     .buttonStyle(.borderedProminent)
-                    .tint(VibrancyTokens.systemOrange)
+                    .tint(DesignTokens.roleWarning)
                 }
                 .padding(.horizontal, 12)
                 .padding(.vertical, 9)
-                .background(VibrancyTokens.systemOrange.opacity(0.14))
+                .background(DesignTokens.roleWarningBg)
                 .overlay(
                     Rectangle()
                         .frame(height: 1)
-                        .foregroundStyle(VibrancyTokens.systemOrange.opacity(0.32)),
+                        .foregroundStyle(DesignTokens.roleWarningBorder),
                     alignment: .bottom
                 )
             }
@@ -187,7 +177,7 @@ struct MenuBarPopoverView: View {
                 VStack(spacing: 8) {
                     Text(t.noHosts)
                         .font(.system(size: 13, weight: .medium))
-                        .foregroundStyle(VibrancyTokens.textSecondary)
+                        .foregroundStyle(DesignTokens.textSecondary)
                     Button(t.addHostInConsole) {
                         openConsole()
                     }
@@ -205,7 +195,7 @@ struct MenuBarPopoverView: View {
                 .frame(height: 280)
             }
 
-            Divider().overlay(VibrancyTokens.hairline)
+            Divider().overlay(DesignTokens.strokeDivider)
 
             HStack {
                 Toggle(t.launchAtLogin, isOn: Binding(
@@ -214,9 +204,9 @@ struct MenuBarPopoverView: View {
                 ))
                 .toggleStyle(.switch)
                 .controlSize(.mini)
-                .tint(VibrancyTokens.systemBlue)
+                .tint(DesignTokens.accent)
                 .font(.system(size: 12))
-                .foregroundStyle(VibrancyTokens.textSecondary)
+                .foregroundStyle(DesignTokens.textSecondary)
 
                 Spacer()
 
@@ -226,7 +216,7 @@ struct MenuBarPopoverView: View {
                     }
                     .buttonStyle(.plain)
                     .font(.system(size: 12, weight: .medium))
-                    .foregroundStyle(VibrancyTokens.systemOrange)
+                    .foregroundStyle(DesignTokens.roleWarning)
                 }
 
                 Button(t.quit) {
@@ -235,7 +225,7 @@ struct MenuBarPopoverView: View {
                 }
                 .buttonStyle(.plain)
                 .font(.system(size: 12, weight: .medium))
-                .foregroundStyle(VibrancyTokens.textSecondary)
+                .foregroundStyle(DesignTokens.textSecondary)
                 .padding(.leading, 8)
             }
             .padding(.horizontal, 14)
@@ -292,11 +282,11 @@ private struct PopoverHostRow: View {
                 VStack(alignment: .leading, spacing: 2) {
                     Text(host.name)
                         .font(.system(size: 13, weight: .semibold))
-                        .foregroundStyle(VibrancyTokens.textPrimary)
+                        .foregroundStyle(DesignTokens.textPrimary)
                     Text("\(host.host):\(String(host.port))")
-                        .font(VibrancyTokens.monoSmall)
+                        .font(DesignTokens.fontMonoSmall)
                         .monospacedDigit()
-                        .foregroundStyle(VibrancyTokens.textSecondary)
+                        .foregroundStyle(DesignTokens.textSecondary)
                 }
                 Spacer()
                 StateBadge(state: telemetry.state)
@@ -304,9 +294,9 @@ private struct PopoverHostRow: View {
 
             HStack {
                 Text("\(rulesLabel) · ↑ \(formatBytes(telemetry.totalBytesTx)) · ↓ \(formatBytes(telemetry.totalBytesRx))")
-                    .font(VibrancyTokens.monoSmall)
+                    .font(DesignTokens.fontMonoSmall)
                     .monospacedDigit()
-                    .foregroundStyle(VibrancyTokens.textTertiary)
+                    .foregroundStyle(DesignTokens.textTertiary)
                 Spacer()
                 if case .yielded = telemetry.state {
                     Button(t.reconnect) {
@@ -314,29 +304,29 @@ private struct PopoverHostRow: View {
                     }
                     .controlSize(.mini)
                     .buttonStyle(.borderedProminent)
-                    .tint(VibrancyTokens.systemOrange)
+                    .tint(DesignTokens.roleWarning)
                 } else if isActive {
                     Button(t.disconnect) {
                         store.disconnect(hostId: host.id)
                     }
                     .controlSize(.mini)
                     .buttonStyle(.borderedProminent)
-                    .tint(VibrancyTokens.systemRed)
+                    .tint(DesignTokens.roleDanger)
                 } else {
                     Button(t.connect) {
                         store.connect(hostId: host.id)
                     }
                     .controlSize(.mini)
                     .buttonStyle(.borderedProminent)
-                    .tint(VibrancyTokens.systemBlue)
+                    .tint(DesignTokens.accent)
                 }
             }
         }
         .padding(10)
-        .background(VibrancyTokens.bgMid.opacity(0.86))
+        .background(DesignTokens.surfacePopover)
         .overlay(
             RoundedRectangle(cornerRadius: 8)
-                .stroke(VibrancyTokens.hairlineStrong, lineWidth: 1)
+                .stroke(DesignTokens.strokeControl, lineWidth: 1)
         )
         .clipShape(RoundedRectangle(cornerRadius: 8))
     }
