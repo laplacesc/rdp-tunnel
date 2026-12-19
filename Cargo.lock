@@ -461,7 +461,7 @@ checksum = "e0921b3876b3a1df8a1c9f912e7f94342458022c2e84288015893d83c4d62a79"
 
 [[package]]
 name = "client-core"
-version = "1.0.0"
+version = "1.0.1"
 dependencies = [
  "aes-gcm",
  "base64",
@@ -489,7 +489,7 @@ dependencies = [
 
 [[package]]
 name = "client-ffi"
-version = "1.0.0"
+version = "1.0.1"
 dependencies = [
  "client-core",
  "serde",
@@ -2163,7 +2163,7 @@ dependencies = [
 
 [[package]]
 name = "proto"
-version = "1.0.0"
+version = "1.0.1"
 dependencies = [
  "bytes",
  "thiserror",
@@ -3431,7 +3431,7 @@ checksum = "72069c3113ab32ab29e5584db3c6ec55d416895e60715417b5b883a357c3e471"
 
 [[package]]
 name = "win-agent"
-version = "1.0.0"
+version = "1.0.1"
 dependencies = [
  "arc-swap",
  "bytes",

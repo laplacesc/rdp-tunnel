@@ -161,15 +161,15 @@ struct ConsoleView: View {
 
             Divider().overlay(VibrancyTokens.hairline)
 
-            VStack(alignment: .leading, spacing: 6) {
+            VStack(alignment: .leading, spacing: 8) {
                 UiPrefsPickers()
                 Text("rdptun v1 · IronRDP")
-                    .font(VibrancyTokens.monoSmall)
+                    .font(.system(size: 10.5, design: .monospaced))
                     .foregroundStyle(VibrancyTokens.textTertiary)
             }
             .frame(maxWidth: .infinity, alignment: .leading)
             .padding(.horizontal, 14)
-            .padding(.vertical, 9)
+            .padding(.vertical, 10)
         }
         .navigationSplitViewColumnWidth(min: 230, ideal: 260, max: 320)
         .background {

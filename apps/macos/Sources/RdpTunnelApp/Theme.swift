@@ -9,6 +9,8 @@ enum VibrancyTokens {
     static let bgMid = dynamic(dark: 0x2c2c2e, light: 0xffffff)
     static let bgElevated = dynamic(dark: 0x3a3a3c, light: 0xe5e5ea)
     static let bgLog = dynamic(dark: 0x161618, light: 0xfafafa)
+    /// Selected segment fill: the light grey in dark mode, white in light mode (#e5e5ea vanishes on the light track).
+    static let segmentSelected = dynamic(dark: 0x3a3a3c, light: 0xffffff)
 
     /// Primary overlay (white on dark, black on light); hover fills and hairlines derive from it.
     static let overlay = dynamic(dark: 0xffffff, light: 0x000000)

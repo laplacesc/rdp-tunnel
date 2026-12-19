@@ -380,35 +380,76 @@ extension EnvironmentValues {
     }
 }
 
-/// Language + Appearance pickers shared by the menu-bar popover footer and the console sidebar footer.
+/// Console sidebar footer controls (Stitch screen 80af3378…): icon segmented Appearance switch + globe Language menu.
 struct UiPrefsPickers: View {
     @EnvironmentObject var store: TunnelStore
     @Environment(\.t) private var t
 
     var body: some View {
-        // Stacked so longer English labels never widen the sidebar / popover footer.
-        VStack(alignment: .leading, spacing: 4) {
-            Picker(t.language, selection: Binding(
-                get: { store.languagePref },
-                set: { store.setUiPrefs(language: $0) }
-            )) {
-                Text(t.followSystem).tag(FfiUiLanguage.system)
-                Text("简体中文").tag(FfiUiLanguage.zhHans)
-                Text("English").tag(FfiUiLanguage.en)
+        HStack(spacing: 8) {
+            HStack(spacing: 2) {
+                themeSegment(.system, icon: "circle.lefthalf.filled", name: t.followSystem)
+                themeSegment(.light, icon: "sun.max", name: t.light)
+                themeSegment(.dark, icon: "moon", name: t.dark)
             }
-            Picker(t.appearance, selection: Binding(
-                get: { store.themePref },
-                set: { store.setUiPrefs(theme: $0) }
-            )) {
-                Text(t.followSystem).tag(FfiUiTheme.system)
-                Text(t.light).tag(FfiUiTheme.light)
-                Text(t.dark).tag(FfiUiTheme.dark)
+            .padding(2)
+            .background(VibrancyTokens.overlay.opacity(0.06), in: RoundedRectangle(cornerRadius: 6))
+            .animation(.easeOut(duration: 0.2), value: store.themePref)
+
+            Spacer(minLength: 0)
+
+            Menu {
+                Picker(t.language, selection: Binding(
+                    get: { store.languagePref },
+                    set: { store.setUiPrefs(language: $0) }
+                )) {
+                    ForEach(languages, id: \.0) { Text($0.1).tag($0.0) }
+                }
+                .pickerStyle(.inline)
+                .labelsHidden()
+            } label: {
+                Label(languageName(store.languagePref), systemImage: "globe")
+                    .font(.system(size: 11.5, weight: .medium))
             }
+            // .borderlessButton draws the label via AppKit and drops the font/foreground below.
+            .menuStyle(.button)
+            .buttonStyle(.plain)
+            .menuIndicator(.hidden)
+            .fixedSize()
+            .foregroundStyle(VibrancyTokens.textSecondary)
+            .help("\(t.language): \(languageName(store.languagePref))")
+            .accessibilityLabel(t.language)
+            .accessibilityValue(languageName(store.languagePref))
         }
-        .pickerStyle(.menu)
-        .controlSize(.small)
-        .font(.system(size: 12))
-        .foregroundStyle(VibrancyTokens.textSecondary)
-        .fixedSize()
+    }
+
+    private var languages: [(FfiUiLanguage, String)] {
+        [(.system, t.followSystem), (.zhHans, "简体中文"), (.en, "English")]
+    }
+
+    private func languageName(_ lang: FfiUiLanguage) -> String {
+        languages.first { $0.0 == lang }?.1 ?? t.followSystem
+    }
+
+    private func themeSegment(_ theme: FfiUiTheme, icon: String, name: String) -> some View {
+        let selected = store.themePref == theme
+        return Button {
+            store.setUiPrefs(theme: theme)
+        } label: {
+            Image(systemName: icon)
+                .font(.system(size: 11, weight: .medium))
+                .frame(width: 24, height: 18)
+                .foregroundStyle(selected ? VibrancyTokens.textPrimary : VibrancyTokens.textTertiary)
+                .background {
+                    if selected {
+                        RoundedRectangle(cornerRadius: 4).fill(VibrancyTokens.segmentSelected)
+                    }
+                }
+                .contentShape(Rectangle())
+        }
+        .buttonStyle(.plain)
+        .help("\(t.appearance): \(name)")
+        .accessibilityLabel("\(t.appearance): \(name)")
+        .accessibilityAddTraits(selected ? .isSelected : [])
     }
 }

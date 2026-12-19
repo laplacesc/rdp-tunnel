@@ -74,6 +74,18 @@ function emptyTelemetry(hostId: string): HostTelemetry {
 
 export function App() {
   const { t, prefs, setPrefs } = useI18n();
+  const themeOptions = [
+    ["system", t.followSystem, <svg viewBox="0 0 16 16" aria-hidden="true"><circle cx="8" cy="8" r="5.75" /><path d="M8 2.25a5.75 5.75 0 0 1 0 11.5z" fill="currentColor" /></svg>],
+    ["light", t.light, <svg viewBox="0 0 16 16" aria-hidden="true"><circle cx="8" cy="8" r="2.75" /><path d="M8 1.5v1.5M8 13v1.5M1.5 8H3M13 8h1.5M3.4 3.4l1.06 1.06M11.54 11.54l1.06 1.06M3.4 12.6l1.06-1.06M11.54 4.46l1.06-1.06" /></svg>],
+    ["dark", t.dark, <svg viewBox="0 0 16 16" aria-hidden="true"><path d="M13.25 9.6A5.5 5.5 0 0 1 6.4 2.75a5.5 5.5 0 1 0 6.85 6.85z" /></svg>],
+  ] as const satisfies readonly (readonly [ThemePref, string, React.JSX.Element])[];
+  const languageOptions = [
+    ["system", t.followSystem],
+    ["zh-Hans", "简体中文"],
+    ["en", "English"],
+  ] as const satisfies readonly (readonly [LanguagePref, string])[];
+  const languageName =
+    languageOptions.find(([value]) => value === prefs.language)?.[1] ?? t.followSystem;
   const [hosts, setHosts] = useState<HostProfile[]>([]);
   const [selectedHostId, setSelectedHostId] = useState<string | null>(null);
   const [telemetryMap, setTelemetryMap] = useState<Record<string, HostTelemetry>>({});
@@ -306,38 +318,48 @@ export function App() {
         </div>
 
         <div className="sidebar-footer">
-          <label className="pref-row">
-            <span>{t.language}</span>
-            <select
-              className="input pref-select"
-              value={prefs.language}
-              onChange={(e) =>
-                void setPrefs(e.target.value as LanguagePref, prefs.theme).catch((err) =>
-                  setErrorMsg(String(err))
-                )
-              }
-            >
-              <option value="system">{t.followSystem}</option>
-              <option value="zh-Hans">简体中文</option>
-              <option value="en">English</option>
-            </select>
-          </label>
-          <label className="pref-row">
-            <span>{t.appearance}</span>
-            <select
-              className="input pref-select"
-              value={prefs.theme}
-              onChange={(e) =>
-                void setPrefs(prefs.language, e.target.value as ThemePref).catch((err) =>
-                  setErrorMsg(String(err))
-                )
-              }
-            >
-              <option value="system">{t.followSystem}</option>
-              <option value="light">{t.light}</option>
-              <option value="dark">{t.dark}</option>
-            </select>
-          </label>
+          <div className="pref-row">
+            <div className="segmented" role="group" aria-label={t.appearance}>
+              {themeOptions.map(([value, label, icon]) => (
+                <button
+                  key={value}
+                  type="button"
+                  aria-pressed={prefs.theme === value}
+                  aria-label={`${t.appearance}: ${label}`}
+                  title={`${t.appearance}: ${label}`}
+                  className={prefs.theme === value ? "segment selected" : "segment"}
+                  onClick={() =>
+                    void setPrefs(prefs.language, value).catch((err) => setErrorMsg(String(err)))
+                  }
+                >
+                  {icon}
+                </button>
+              ))}
+            </div>
+            {/* Native <select> stretched invisibly over the globe label: keeps the OS dropdown and keyboard access. */}
+            <label className="lang-menu" title={`${t.language}: ${languageName}`}>
+              <svg viewBox="0 0 16 16" aria-hidden="true">
+                <circle cx="8" cy="8" r="6.25" />
+                <path d="M1.75 8h12.5M8 1.75c-3.5 3.6-3.5 8.9 0 12.5M8 1.75c3.5 3.6 3.5 8.9 0 12.5" />
+              </svg>
+              <span aria-hidden="true">{languageName}</span>
+              <select
+                aria-label={t.language}
+                value={prefs.language}
+                onChange={(e) =>
+                  void setPrefs(e.target.value as LanguagePref, prefs.theme).catch((err) =>
+                    setErrorMsg(String(err))
+                  )
+                }
+              >
+                {languageOptions.map(([value, label]) => (
+                  <option key={value} value={value}>
+                    {label}
+                  </option>
+                ))}
+              </select>
+            </label>
+          </div>
           <div className="mono">rdptun v1 · IronRDP</div>
         </div>
       </aside>

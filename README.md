@@ -6,8 +6,8 @@
 基于 RDP 静态虚拟通道（`rdptun`）的独立跨平台桌面应用，提供无界面（headless）的 TCP 端口转发和 SOCKS5 代理，**完全不依赖 FreeRDP 或系统自带的 RDP 客户端**。
 
 基于纯 Rust 的 [IronRDP](https://github.com/Devolutions/IronRDP)（`ironrdp-connector`、`ironrdp-session`、`ironrdp-svc`、`ironrdp-tls`）构建，包含：
-- **macOS 原生桌面应用**（`apps/macos`）：SwiftUI `MenuBarExtra` 弹出面板 + `NavigationSplitView` 管理控制台，通过 UniFFI（`crates/client-ffi`）直接调用 `crates/client-core`。控制台侧边栏底部提供「语言」（跟随系统 / 简体中文 / English）与「外观」（跟随系统 / 浅色 / 深色）选择器，切换即时生效且不会断开已连接的主机。
-- **Windows 桌面应用**（`apps/windows`）：Tauri 2 系统托盘应用 + React 管理控制台，侧边栏底部同样提供「语言」与「外观」选择器，托盘菜单随语言切换。同样静态链接 VC 运行库，无需安装 Visual C++ 运行库。
+- **macOS 原生桌面应用**（`apps/macos`）：SwiftUI `MenuBarExtra` 弹出面板 + `NavigationSplitView` 管理控制台，通过 UniFFI（`crates/client-ffi`）直接调用 `crates/client-core`。控制台侧边栏底部一行提供「外观」图标分段切换（跟随系统 / 浅色 / 深色）与地球图标「语言」菜单（跟随系统 / 简体中文 / English），切换即时生效且不会断开已连接的主机。
+- **Windows 桌面应用**（`apps/windows`）：Tauri 2 系统托盘应用 + React 管理控制台，侧边栏底部同样提供「外观」分段切换与「语言」菜单，托盘菜单随语言切换。同样静态链接 VC 运行库，无需安装 Visual C++ 运行库。
 - **Windows 目标端 Agent**（`crates/win-agent`）：独立单文件程序（`win-agent.exe`，无需管理员权限，静态链接 VC 运行库，不依赖 `vcruntime140.dll`），使用 Win32 `WTSVirtualChannelOpenEx("rdptun")`，带有按会话的单例互斥锁、WTS 会话通知、Win32 托盘图标、`HKCU\...\Run` 开机自启，以及支持热重载的 `agent.toml` 出口白名单策略。
 
 ## 截图
