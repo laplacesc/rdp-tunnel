@@ -53,18 +53,17 @@ Both the macOS controller application and the Windows controller application MUS
 - **WHEN** a user configures equivalent host profiles and forwarding rules on the macOS controller and the Windows controller
 - **THEN** both applications establish headless tunnels to the same Windows agent and deliver identical forwarding, SOCKS5, and takeover-yield behavior
 
-### Requirement: Unified design system and visual consistency
-Both the macOS and Windows desktop controllers MUST implement a shared visual design system derived from StyleKit (`design/DESIGN.md`) and prototyped in Stitch (`design/stitch/`), maintaining consistent information hierarchy and status semantics across platforms. The design system MUST define a light and a dark variant of every color token, and both controllers MUST implement both variants.
+### Requirement: Platform-native design system with shared semantics
+Both desktop controllers MUST take every color, typography, spacing and radius value from `design/tokens.json`, each from its own platform set: macOS-native on macOS and Fluent 2 on Windows. Both MUST keep the same information hierarchy, semantic surfaces and status semantics, and implement the light and dark variant of every color token.
 
-#### Scenario: Consistent status semantics and tokens across platforms
+#### Scenario: Consistent status semantics across platforms
 - **WHEN** a host transitions across disconnected, connecting, connected, reconnecting, paused (yielded), authentication-error, or certificate-error states
-- **THEN** both the macOS SwiftUI UI and the Windows Tauri 2 UI render matching semantic status indicators, layout hierarchy, and design tokens defined in `design/DESIGN.md` for the active theme
+- **THEN** both the macOS SwiftUI UI and the Windows Tauri 2 UI show the same localized status label with the color of the status role defined for that state in `design/tokens.json`, in the same position of the layout hierarchy
 
-#### Scenario: Same theme looks equivalent on both platforms
+#### Scenario: Each platform renders its own token set
 - **WHEN** both controllers render the same theme (light or dark)
-- **THEN** each surface (window background, sidebar, cards, log panel, hairlines, primary/secondary/tertiary text, accent and status colors) uses the token value defined for that theme in `design/DESIGN.md`
+- **THEN** each surface (window background, sidebar, cards, log panel, strokes, primary/secondary/tertiary text, accent and status colors) on macOS uses the `mac` value and on Windows uses the `win` value defined for that theme in `design/tokens.json`
 
-#### Scenario: Web UI code conforms to selected StyleKit rules
-- **WHEN** the Windows Tauri 2 controller frontend is validated against StyleKit (`stylekit_lint_code`)
-- **THEN** the UI code passes the selected style's lint rules without blocking visual or token violations, and the macOS SwiftUI `DesignTokens` layer mirrors the same token definitions
-
+#### Scenario: Platform-native typography
+- **WHEN** the controllers render headings and body text
+- **THEN** the macOS controller uses the system font (SF Pro) and the Windows controller uses Segoe UI Variable, and neither uses a serif typeface
