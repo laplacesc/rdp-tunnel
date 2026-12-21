@@ -3,6 +3,7 @@ import SwiftUI
 
 struct ConsoleView: View {
     @EnvironmentObject var store: TunnelStore
+    @EnvironmentObject var updater: Updater
     @Environment(\.t) private var t
     @State private var showAddHostSheet = false
     @State private var editingHost: FfiHostProfile?
@@ -64,6 +65,13 @@ struct ConsoleView: View {
                 )
             }
         }
+        .sheet(isPresented: Binding(
+            get: { updater.dialog != nil },
+            set: { if !$0 { updater.later() } }
+        )) {
+            UpdateSheet(updater: updater)
+                .interactiveDismissDisabled(updater.isBusy)
+        }
         .alert(
             t.trustCertTitle,
             isPresented: Binding(
@@ -97,7 +105,6 @@ struct ConsoleView: View {
                     Label(t.addHost, systemImage: "plus")
                 }
                 .buttonStyle(.bordered)
-                .controlSize(.small)
             }
             .padding(.horizontal, 14)
             .padding(.vertical, 12)
@@ -125,9 +132,7 @@ struct ConsoleView: View {
 
             VStack(alignment: .leading, spacing: 8) {
                 UiPrefsPickers()
-                Text("rdptun v1 · IronRDP")
-                    .font(.system(size: 10.5, design: .monospaced))
-                    .foregroundStyle(DesignTokens.textTertiary)
+                VersionButton(updater: updater)
             }
             .frame(maxWidth: .infinity, alignment: .leading)
             .padding(.horizontal, 14)
@@ -188,9 +193,7 @@ struct ConsoleView: View {
                         .foregroundStyle(DesignTokens.textPrimary)
                     Spacer()
                     Button(t.dismiss) { store.errorBanner = nil }
-                        .buttonStyle(.plain)
-                        .font(.system(size: 11.5))
-                        .foregroundStyle(DesignTokens.textSecondary)
+                        .buttonStyle(.bordered)
                 }
                 .padding(10)
                 .background(DesignTokens.roleDangerBg)
@@ -255,7 +258,6 @@ struct ConsoleView: View {
                     }
                     .buttonStyle(.borderedProminent)
                     .tint(DesignTokens.roleWarning)
-                    .controlSize(.small)
                 }
                 .padding(12)
                 .background(DesignTokens.roleWarningBg)
@@ -282,7 +284,6 @@ struct ConsoleView: View {
                         showAddRuleSheet = true
                     }
                     .buttonStyle(.bordered)
-                    .controlSize(.small)
                 }
 
                 Group {
@@ -299,7 +300,8 @@ struct ConsoleView: View {
                         ScrollView {
                             rulesRowsStack(host: host, telemetry: tel)
                         }
-                        .frame(minHeight: 196, maxHeight: .infinity)
+                        // Shrinks while the log is open so both fit the minimum window height.
+                        .frame(minHeight: logExpanded ? 120 : 196, maxHeight: .infinity)
                     }
                 }
                 .background(DesignTokens.surfaceCard)
@@ -307,9 +309,36 @@ struct ConsoleView: View {
                 .clipShape(RoundedRectangle(cornerRadius: 10))
             }
 
-            // Diagnostic log: collapsed by default, latest entry stays visible in the label.
-            DisclosureGroup(isExpanded: $logExpanded) {
-                VStack(alignment: .leading, spacing: 8) {
+            // Diagnostic log: collapsed by default, latest entry stays visible in the header.
+            // Not a DisclosureGroup: on macOS it sizes its content to ideal height, so the log
+            // ScrollView grew to full content height, overflowed the detail pane and never scrolled.
+            VStack(alignment: .leading, spacing: 8) {
+                Button {
+                    withAnimation(.easeOut(duration: 0.2)) { logExpanded.toggle() }
+                } label: {
+                    HStack(spacing: 8) {
+                        Image(systemName: "chevron.right")
+                            .font(.system(size: 11, weight: .semibold))
+                            .foregroundStyle(DesignTokens.textSecondary)
+                            .rotationEffect(.degrees(logExpanded ? 90 : 0))
+                        Text(t.diagnosticLogs)
+                            .font(DesignTokens.fontSection)
+                            .foregroundStyle(DesignTokens.textPrimary)
+                            .fixedSize()
+                        if let latest = hostLogs.last {
+                            logLine(latest)
+                                .lineLimit(1)
+                        } else {
+                            Text(t.noLogEntries)
+                                .font(DesignTokens.fontMonoSmall)
+                                .foregroundStyle(DesignTokens.textTertiary)
+                        }
+                    }
+                    .contentShape(Rectangle())
+                }
+                .buttonStyle(.plain)
+
+                if logExpanded {
                     HStack {
                         TextField(t.filterLogs, text: $searchLogText)
                             .textFieldStyle(.roundedBorder)
@@ -336,7 +365,6 @@ struct ConsoleView: View {
                             }
                         }
                         .buttonStyle(.bordered)
-                        .controlSize(.small)
                     }
 
                     ScrollView {
@@ -349,29 +377,11 @@ struct ConsoleView: View {
                         .padding(10)
                         .frame(maxWidth: .infinity, alignment: .leading)
                     }
-                    .frame(minHeight: 160, maxHeight: .infinity)
+                    .frame(minHeight: 120, maxHeight: .infinity)
                     .background(DesignTokens.surfaceLog)
                     .overlay(RoundedRectangle(cornerRadius: DesignTokens.radiusCard).stroke(DesignTokens.strokeDivider, lineWidth: 1))
                     .clipShape(RoundedRectangle(cornerRadius: DesignTokens.radiusCard))
                 }
-                .padding(.top, 8)
-            } label: {
-                HStack(spacing: 12) {
-                    Text(t.diagnosticLogs)
-                        .font(DesignTokens.fontSection)
-                        .foregroundStyle(DesignTokens.textPrimary)
-                        .fixedSize()
-                    if let latest = hostLogs.last {
-                        logLine(latest)
-                            .lineLimit(1)
-                    } else {
-                        Text(t.noLogEntries)
-                            .font(DesignTokens.fontMonoSmall)
-                            .foregroundStyle(DesignTokens.textTertiary)
-                    }
-                }
-                .contentShape(Rectangle())
-                .onTapGesture { withAnimation(.easeOut(duration: 0.2)) { logExpanded.toggle() } }
             }
             .frame(maxHeight: logExpanded ? .infinity : nil, alignment: .top)
         }
@@ -508,7 +518,6 @@ struct ConsoleView: View {
                 editingRule = rule
             }
             .buttonStyle(.bordered)
-            .controlSize(.small)
         }
         .padding(.horizontal, 14)
         .padding(.vertical, 10)

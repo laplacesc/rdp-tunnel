@@ -37,6 +37,7 @@ final class TunnelStore: ObservableObject {
     @Published private(set) var t: L10n = .resolve(.system)
 
     private let controller: RdpTunnelController?
+    let updater: Updater
     private var notificationAuthRequested = false
 
     private var canUseUserNotifications: Bool {
@@ -44,7 +45,9 @@ final class TunnelStore: ObservableObject {
     }
 
     init() {
-        if ProcessInfo.processInfo.environment["RDPTUN_DEMO"] != nil {
+        let demo = ProcessInfo.processInfo.environment["RDPTUN_DEMO"] != nil
+        updater = Updater(demo: demo)
+        if demo {
             controller = nil
             loadDemoData()
             return

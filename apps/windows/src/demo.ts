@@ -1,6 +1,8 @@
 // Dev-only fake backend for README screenshots: `npm run dev`, open http://localhost:1420/?demo.
 // Uses documentation addresses (RFC 5737) and no real hosts or accounts.
 import { mockIPC } from "@tauri-apps/api/mocks";
+import { emit } from "@tauri-apps/api/event";
+import type { ReleaseInfo } from "./update";
 import type { HostProfile, HostTelemetry, LogEntry } from "./types";
 import type { UiPrefs } from "./i18n";
 
@@ -92,8 +94,36 @@ const logs: LogEntry[] = [
   message: message as string,
 }));
 
+const demoRelease: ReleaseInfo = {
+  version: "1.2.0",
+  published_at: "2026-12-20T08:00:00Z",
+  notes:
+    "- 修复诊断日志展开后无法滚动、底部被截断\n- 控制端左下角显示版本号，可检查更新\n- 后台每日自动检查新版本并在版本号上提示\n- 下载更新前校验 SHA-256",
+  html_url: "https://github.com/laplacesc/rdp-tunnel/releases/tag/v1.2.0",
+  asset_name: "rdp-tunnel-windows.exe",
+  asset_url: "https://example.invalid/rdp-tunnel-windows.exe",
+  asset_size: 20 * 1048576,
+  sums_url: "https://example.invalid/SHA256SUMS.txt",
+};
+
+const sleep = (ms: number) => new Promise((r) => setTimeout(r, ms));
+
+/** Fake download: ~4 s of progress, then reports failure so the demo never "installs". */
+async function demoDownload(cancelled: () => boolean) {
+  for (let done = 0; done <= demoRelease.asset_size; done += 1048576) {
+    if (cancelled()) throw { kind: "cancelled" };
+    await emit("rdptun://update-progress", { downloaded: done, total: demoRelease.asset_size });
+    await sleep(200);
+  }
+  return "demo";
+}
+
 export function installDemoBackend() {
   const params = new URLSearchParams(location.search);
+  // ?update shows the background-check badge; otherwise the demo is up to date.
+  const hasUpdate = params.has("update");
+  let cancelled = false;
+  if (hasUpdate) setTimeout(() => void emit("rdptun://update-available", demoRelease), 500);
   const theme = params.get("theme");
   const prefs: UiPrefs = {
     language: "system",
@@ -111,6 +141,18 @@ export function installDemoBackend() {
           return telemetry;
         case "recent_logs":
           return logs;
+        case "app_version":
+          return "1.1.1";
+        case "check_for_update":
+          return sleep(800).then(() => (hasUpdate ? demoRelease : null));
+        case "download_update":
+          cancelled = false;
+          return demoDownload(() => cancelled);
+        case "cancel_update_download":
+          cancelled = true;
+          return;
+        case "install_update":
+          throw { kind: "io", detail: "demo mode: install disabled" };
       }
     },
     { shouldMockEvents: true }

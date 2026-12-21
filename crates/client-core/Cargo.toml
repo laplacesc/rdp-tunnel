@@ -19,6 +19,7 @@ uuid.workspace = true
 sha2.workspace = true
 aes-gcm.workspace = true
 base64.workspace = true
+ureq.workspace = true
 ironrdp-connector.workspace = true
 ironrdp-session.workspace = true
 ironrdp-svc.workspace = true

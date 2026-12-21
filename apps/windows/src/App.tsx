@@ -11,6 +11,7 @@ import type {
   RuleKind,
 } from "./types";
 import { useI18n, type LanguagePref, type Messages, type ThemePref } from "./i18n";
+import { UpdateDialog, useUpdater, VersionButton } from "./update";
 
 function formatBytes(bytes: number): string {
   const units = ["B", "KB", "MB", "GB", "TB"];
@@ -140,6 +141,7 @@ export function App() {
   const [hostModal, setHostModal] = useState<HostModal>(null);
   const [ruleModal, setRuleModal] = useState<RuleModal>(null);
   const [confirm, setConfirm] = useState<Confirm>(null);
+  const updater = useUpdater(t);
 
   // Window-level so Escape still works after focus falls to <body> (e.g. the confirm dialog unmounted).
   useEffect(() => {
@@ -148,10 +150,11 @@ export function App() {
       if (confirm) setConfirm(null);
       else if (ruleModal) setRuleModal(null);
       else if (hostModal) setHostModal(null);
+      else updater.close();
     };
     window.addEventListener("keydown", onKey);
     return () => window.removeEventListener("keydown", onKey);
-  }, [confirm, ruleModal, hostModal]);
+  }, [confirm, ruleModal, hostModal, updater.close]);
   const [hostForm, setHostForm] = useState(emptyHostForm);
   const [ruleForm, setRuleForm] = useState(emptyRuleForm);
 
@@ -432,7 +435,7 @@ export function App() {
               </select>
             </label>
           </div>
-          <div className="mono">rdptun v1 · IronRDP</div>
+          <VersionButton u={updater} t={t} />
         </div>
       </aside>
 
@@ -589,7 +592,7 @@ export function App() {
                 </button>
               </div>
 
-              <div className="card-surface">
+              <div className={selectedHost.rules.length > 3 ? "card-surface rules-scroll" : "card-surface"}>
                 {selectedHost.rules.length === 0 ? (
                   <div className="text-secondary rules-empty">{t.noRules}</div>
                 ) : (
@@ -904,6 +907,12 @@ export function App() {
           onConfirm={() => void handleConfirmDelete()}
         />
       )}
+
+      <UpdateDialog
+        u={updater}
+        t={t}
+        connectedHosts={Object.values(telemetryMap).filter((tel) => tel.state.state === "connected").length}
+      />
     </div>
   );
 }

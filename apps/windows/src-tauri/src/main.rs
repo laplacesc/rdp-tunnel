@@ -5,9 +5,13 @@ mod i18n;
 use client_core::config::{ForwardRule, HostProfile, default_config_path};
 use client_core::manager::TunnelManager;
 use client_core::telemetry::{HostTelemetry, LogEntry};
+use client_core::update::{ReleaseInfo, UpdateError};
 use client_core::{UiLanguage, UiTheme};
 use serde::Serialize;
+use std::path::PathBuf;
 use std::sync::Arc;
+use std::sync::atomic::{AtomicBool, Ordering};
+use std::time::Duration;
 use tauri::menu::{Menu, MenuItem};
 use tauri::tray::{MouseButton, MouseButtonState, TrayIconBuilder, TrayIconEvent};
 use tauri::window::Color;
@@ -176,6 +180,106 @@ fn export_logs(state: State<'_, AppState>, host_id: Option<String>) -> String {
     state.manager.export_logs(host_id.as_deref())
 }
 
+static UPDATE_CANCEL: AtomicBool = AtomicBool::new(false);
+
+#[derive(Clone, Serialize)]
+struct UpdateProgress {
+    downloaded: u64,
+    total: u64,
+}
+
+async fn blocking<T: Send + 'static>(
+    f: impl FnOnce() -> Result<T, UpdateError> + Send + 'static,
+) -> Result<T, UpdateError> {
+    tauri::async_runtime::spawn_blocking(f)
+        .await
+        .map_err(|e| UpdateError::Io(e.to_string()))?
+}
+
+fn old_exe_path(exe: &std::path::Path) -> PathBuf {
+    exe.with_extension("exe.old")
+}
+
+#[tauri::command]
+fn app_version() -> &'static str {
+    client_core::update::current_version()
+}
+
+#[tauri::command]
+async fn check_for_update() -> Result<Option<ReleaseInfo>, UpdateError> {
+    blocking(client_core::update::check_latest).await
+}
+
+#[tauri::command]
+async fn download_update(app: AppHandle, info: ReleaseInfo) -> Result<String, UpdateError> {
+    // Refuse before downloading if the exe cannot be swapped (e.g. under Program Files without admin).
+    let exe = std::env::current_exe()?;
+    let probe = exe.with_extension("update-probe");
+    std::fs::write(&probe, b"").map_err(|_| UpdateError::NotWritable)?;
+    let _ = std::fs::remove_file(&probe);
+
+    UPDATE_CANCEL.store(false, Ordering::Relaxed);
+    let path = blocking(move || {
+        client_core::update::download(
+            &info,
+            |downloaded, total| {
+                let _ = app.emit("rdptun://update-progress", UpdateProgress { downloaded, total });
+            },
+            &UPDATE_CANCEL,
+        )
+    })
+    .await?;
+    Ok(path.display().to_string())
+}
+
+#[tauri::command]
+fn cancel_update_download() {
+    UPDATE_CANCEL.store(true, Ordering::Relaxed);
+}
+
+/// Windows lets a running exe be renamed but not overwritten: move it aside, put the new one in
+/// its place, start it, exit. Any failure restores the original.
+#[tauri::command]
+fn install_update(app: AppHandle, state: State<'_, AppState>, path: String) -> Result<(), UpdateError> {
+    let exe = std::env::current_exe()?;
+    let old = old_exe_path(&exe);
+    let _ = std::fs::remove_file(&old);
+    std::fs::rename(&exe, &old).map_err(|_| UpdateError::NotWritable)?;
+    // copy, not rename: the download sits in %TEMP%, possibly on another volume.
+    if let Err(e) = std::fs::copy(&path, &exe).and_then(|_| std::process::Command::new(&exe).spawn()) {
+        let _ = std::fs::remove_file(&exe);
+        let _ = std::fs::rename(&old, &exe);
+        return Err(e.into());
+    }
+    if let Some(dir) = std::path::Path::new(&path).parent() {
+        let _ = std::fs::remove_dir_all(dir);
+    }
+    state.manager.disconnect_all();
+    app.exit(0);
+    Ok(())
+}
+
+/// First check shortly after launch (after auto-connect), then daily. Silent unless an update exists.
+fn spawn_update_checker(app: AppHandle) {
+    tauri::async_runtime::spawn(async move {
+        tokio::time::sleep(Duration::from_secs(10)).await;
+        // The previous exe may still be exiting right after an update, hence the delay.
+        if let Ok(exe) = std::env::current_exe() {
+            let _ = std::fs::remove_file(old_exe_path(&exe));
+        }
+        loop {
+            match blocking(client_core::update::check_latest).await {
+                Ok(Some(info)) => {
+                    let _ = app.emit("rdptun://update-available", &info);
+                }
+                Ok(None) => {}
+                Err(e) => tracing::debug!("background update check failed: {e}"),
+            }
+            tokio::time::sleep(Duration::from_secs(24 * 60 * 60)).await;
+        }
+    });
+}
+
 fn main() {
     tracing_subscriber::fmt()
         .with_env_filter(
@@ -200,6 +304,8 @@ fn main() {
                     let _ = app_handle.emit("rdptun://event", &ev);
                 }
             });
+
+            spawn_update_checker(app.handle().clone());
 
             let prefs = ui_prefs(&manager_for_setup);
             if let Some(win) = app.get_webview_window("main") {
@@ -271,6 +377,11 @@ fn main() {
             export_logs,
             get_ui_prefs,
             set_ui_prefs,
+            app_version,
+            check_for_update,
+            download_update,
+            cancel_update_download,
+            install_update,
         ])
         .run(tauri::generate_context!())
         .expect("error running RDP Tunnel Desktop");

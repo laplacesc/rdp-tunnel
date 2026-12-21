@@ -258,12 +258,27 @@ typedef void (*UniffiCallbackInterfaceEventObserverMethod0)(uint64_t, RustBuffer
     );
 
 #endif
+#ifndef UNIFFI_FFIDEF_CALLBACK_INTERFACE_UPDATE_PROGRESS_OBSERVER_METHOD0
+#define UNIFFI_FFIDEF_CALLBACK_INTERFACE_UPDATE_PROGRESS_OBSERVER_METHOD0
+typedef void (*UniffiCallbackInterfaceUpdateProgressObserverMethod0)(uint64_t, uint64_t, uint64_t, void* _Nonnull, 
+        RustCallStatus *_Nonnull uniffiCallStatus
+    );
+
+#endif
 #ifndef UNIFFI_FFIDEF_V_TABLE_CALLBACK_INTERFACE_EVENT_OBSERVER
 #define UNIFFI_FFIDEF_V_TABLE_CALLBACK_INTERFACE_EVENT_OBSERVER
 typedef struct UniffiVTableCallbackInterfaceEventObserver {
     UniffiCallbackInterfaceEventObserverMethod0 _Nonnull onEvent;
     UniffiCallbackInterfaceFree _Nonnull uniffiFree;
 } UniffiVTableCallbackInterfaceEventObserver;
+
+#endif
+#ifndef UNIFFI_FFIDEF_V_TABLE_CALLBACK_INTERFACE_UPDATE_PROGRESS_OBSERVER
+#define UNIFFI_FFIDEF_V_TABLE_CALLBACK_INTERFACE_UPDATE_PROGRESS_OBSERVER
+typedef struct UniffiVTableCallbackInterfaceUpdateProgressObserver {
+    UniffiCallbackInterfaceUpdateProgressObserverMethod0 _Nonnull onProgress;
+    UniffiCallbackInterfaceFree _Nonnull uniffiFree;
+} UniffiVTableCallbackInterfaceUpdateProgressObserver;
 
 #endif
 #ifndef UNIFFI_FFIDEF_UNIFFI_CLIENT_FFI_FN_CLONE_RDPTUNNELCONTROLLER
@@ -359,6 +374,34 @@ void uniffi_client_ffi_fn_method_rdptunnelcontroller_upsert_host(void*_Nonnull p
 #ifndef UNIFFI_FFIDEF_UNIFFI_CLIENT_FFI_FN_INIT_CALLBACK_VTABLE_EVENTOBSERVER
 #define UNIFFI_FFIDEF_UNIFFI_CLIENT_FFI_FN_INIT_CALLBACK_VTABLE_EVENTOBSERVER
 void uniffi_client_ffi_fn_init_callback_vtable_eventobserver(const UniffiVTableCallbackInterfaceEventObserver* _Nonnull vtable
+);
+#endif
+#ifndef UNIFFI_FFIDEF_UNIFFI_CLIENT_FFI_FN_INIT_CALLBACK_VTABLE_UPDATEPROGRESSOBSERVER
+#define UNIFFI_FFIDEF_UNIFFI_CLIENT_FFI_FN_INIT_CALLBACK_VTABLE_UPDATEPROGRESSOBSERVER
+void uniffi_client_ffi_fn_init_callback_vtable_updateprogressobserver(const UniffiVTableCallbackInterfaceUpdateProgressObserver* _Nonnull vtable
+);
+#endif
+#ifndef UNIFFI_FFIDEF_UNIFFI_CLIENT_FFI_FN_FUNC_APP_VERSION
+#define UNIFFI_FFIDEF_UNIFFI_CLIENT_FFI_FN_FUNC_APP_VERSION
+RustBuffer uniffi_client_ffi_fn_func_app_version(RustCallStatus *_Nonnull out_status
+    
+);
+#endif
+#ifndef UNIFFI_FFIDEF_UNIFFI_CLIENT_FFI_FN_FUNC_CANCEL_UPDATE_DOWNLOAD
+#define UNIFFI_FFIDEF_UNIFFI_CLIENT_FFI_FN_FUNC_CANCEL_UPDATE_DOWNLOAD
+void uniffi_client_ffi_fn_func_cancel_update_download(RustCallStatus *_Nonnull out_status
+    
+);
+#endif
+#ifndef UNIFFI_FFIDEF_UNIFFI_CLIENT_FFI_FN_FUNC_CHECK_FOR_UPDATE
+#define UNIFFI_FFIDEF_UNIFFI_CLIENT_FFI_FN_FUNC_CHECK_FOR_UPDATE
+RustBuffer uniffi_client_ffi_fn_func_check_for_update(RustCallStatus *_Nonnull out_status
+    
+);
+#endif
+#ifndef UNIFFI_FFIDEF_UNIFFI_CLIENT_FFI_FN_FUNC_DOWNLOAD_UPDATE
+#define UNIFFI_FFIDEF_UNIFFI_CLIENT_FFI_FN_FUNC_DOWNLOAD_UPDATE
+RustBuffer uniffi_client_ffi_fn_func_download_update(RustBuffer info, uint64_t observer, RustCallStatus *_Nonnull out_status
 );
 #endif
 #ifndef UNIFFI_FFIDEF_UNIFFI_CLIENT_FFI_FN_FUNC_FFI_RESOLVE_LANGUAGE
@@ -646,6 +689,30 @@ void ffi_client_ffi_rust_future_free_void(uint64_t handle
 void ffi_client_ffi_rust_future_complete_void(uint64_t handle, RustCallStatus *_Nonnull out_status
 );
 #endif
+#ifndef UNIFFI_FFIDEF_UNIFFI_CLIENT_FFI_CHECKSUM_FUNC_APP_VERSION
+#define UNIFFI_FFIDEF_UNIFFI_CLIENT_FFI_CHECKSUM_FUNC_APP_VERSION
+uint16_t uniffi_client_ffi_checksum_func_app_version(void
+    
+);
+#endif
+#ifndef UNIFFI_FFIDEF_UNIFFI_CLIENT_FFI_CHECKSUM_FUNC_CANCEL_UPDATE_DOWNLOAD
+#define UNIFFI_FFIDEF_UNIFFI_CLIENT_FFI_CHECKSUM_FUNC_CANCEL_UPDATE_DOWNLOAD
+uint16_t uniffi_client_ffi_checksum_func_cancel_update_download(void
+    
+);
+#endif
+#ifndef UNIFFI_FFIDEF_UNIFFI_CLIENT_FFI_CHECKSUM_FUNC_CHECK_FOR_UPDATE
+#define UNIFFI_FFIDEF_UNIFFI_CLIENT_FFI_CHECKSUM_FUNC_CHECK_FOR_UPDATE
+uint16_t uniffi_client_ffi_checksum_func_check_for_update(void
+    
+);
+#endif
+#ifndef UNIFFI_FFIDEF_UNIFFI_CLIENT_FFI_CHECKSUM_FUNC_DOWNLOAD_UPDATE
+#define UNIFFI_FFIDEF_UNIFFI_CLIENT_FFI_CHECKSUM_FUNC_DOWNLOAD_UPDATE
+uint16_t uniffi_client_ffi_checksum_func_download_update(void
+    
+);
+#endif
 #ifndef UNIFFI_FFIDEF_UNIFFI_CLIENT_FFI_CHECKSUM_FUNC_FFI_RESOLVE_LANGUAGE
 #define UNIFFI_FFIDEF_UNIFFI_CLIENT_FFI_CHECKSUM_FUNC_FFI_RESOLVE_LANGUAGE
 uint16_t uniffi_client_ffi_checksum_func_ffi_resolve_language(void
@@ -751,6 +818,12 @@ uint16_t uniffi_client_ffi_checksum_constructor_rdptunnelcontroller_new(void
 #ifndef UNIFFI_FFIDEF_UNIFFI_CLIENT_FFI_CHECKSUM_METHOD_EVENTOBSERVER_ON_EVENT
 #define UNIFFI_FFIDEF_UNIFFI_CLIENT_FFI_CHECKSUM_METHOD_EVENTOBSERVER_ON_EVENT
 uint16_t uniffi_client_ffi_checksum_method_eventobserver_on_event(void
+    
+);
+#endif
+#ifndef UNIFFI_FFIDEF_UNIFFI_CLIENT_FFI_CHECKSUM_METHOD_UPDATEPROGRESSOBSERVER_ON_PROGRESS
+#define UNIFFI_FFIDEF_UNIFFI_CLIENT_FFI_CHECKSUM_METHOD_UPDATEPROGRESSOBSERVER_ON_PROGRESS
+uint16_t uniffi_client_ffi_checksum_method_updateprogressobserver_on_progress(void
     
 );
 #endif

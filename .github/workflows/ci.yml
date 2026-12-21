@@ -94,6 +94,8 @@ jobs:
             "v$version" | "v$version"-*) ;;
             *) echo "::error::tag $TAG does not match Cargo.toml version $version"; exit 1 ;;
           esac
+          tauri_version=$(sed -n 's/^version = "\(.*\)"$/\1/p' apps/windows/src-tauri/Cargo.toml | head -1)
+          [ "$tauri_version" = "$version" ] || { echo "::error::apps/windows/src-tauri/Cargo.toml version $tauri_version != $version"; exit 1; }
           win=artifacts/win-agent-binaries
           mkdir release
           cp artifacts/rdp-tunnel-macos-app/* release/

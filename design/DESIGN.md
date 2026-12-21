@@ -55,6 +55,7 @@ Status color marks the badge dot, tint and border only. Badge text stays `text.p
 - Grey layered surfaces, translucent sidebar over `.ultraThinMaterial`, 1px dividers.
 - Radius: control 6, card 10, dialog 12. System accent blue.
 - Editors are `Form` with `.formStyle(.grouped)`; buttons use `.bordered` / `.borderedProminent`.
+- Button sizes: regular control size (~28pt) for actions in the console and the popover header; `.small` (~22pt) only for row actions inside dense popover rows and banners. Never `.mini`. Text-only and icon controls keep a hit target of at least 22pt.
 
 ## Windows style (Fluent 2)
 

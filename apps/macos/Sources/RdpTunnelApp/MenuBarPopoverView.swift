@@ -100,7 +100,6 @@ struct MenuBarPopoverView: View {
                 }
                 .buttonStyle(.borderedProminent)
                 .tint(DesignTokens.accent)
-                .controlSize(.small)
             }
             .padding(14)
 
@@ -123,6 +122,8 @@ struct MenuBarPopoverView: View {
                         Image(systemName: "xmark")
                             .font(.system(size: 10, weight: .semibold))
                             .foregroundStyle(DesignTokens.textSecondary)
+                            .frame(width: 22, height: 22)
+                            .contentShape(Rectangle())
                     }
                     .buttonStyle(.plain)
                     .help(t.dismiss)
@@ -158,7 +159,7 @@ struct MenuBarPopoverView: View {
                     Button(t.review) {
                         openConsole()
                     }
-                    .controlSize(.mini)
+                    .controlSize(.small)
                     .buttonStyle(.borderedProminent)
                     .tint(DesignTokens.roleWarning)
                 }
@@ -181,7 +182,6 @@ struct MenuBarPopoverView: View {
                     Button(t.addHostInConsole) {
                         openConsole()
                     }
-                    .controlSize(.small)
                 }
                 .frame(maxWidth: .infinity)
                 .padding(.vertical, 24)
@@ -203,7 +203,7 @@ struct MenuBarPopoverView: View {
                     set: { store.setLaunchAtLogin($0) }
                 ))
                 .toggleStyle(.switch)
-                .controlSize(.mini)
+                .controlSize(.small)
                 .tint(DesignTokens.accent)
                 .font(.system(size: 12))
                 .foregroundStyle(DesignTokens.textSecondary)
@@ -214,8 +214,6 @@ struct MenuBarPopoverView: View {
                     Button(t.disconnectAll) {
                         store.disconnectAll()
                     }
-                    .buttonStyle(.plain)
-                    .font(.system(size: 12, weight: .medium))
                     .foregroundStyle(DesignTokens.roleWarning)
                 }
 
@@ -223,10 +221,7 @@ struct MenuBarPopoverView: View {
                     store.disconnectAll()
                     NSApp.terminate(nil)
                 }
-                .buttonStyle(.plain)
-                .font(.system(size: 12, weight: .medium))
                 .foregroundStyle(DesignTokens.textSecondary)
-                .padding(.leading, 8)
             }
             .padding(.horizontal, 14)
             .padding(.vertical, 10)
@@ -302,25 +297,23 @@ private struct PopoverHostRow: View {
                     Button(t.reconnect) {
                         store.connect(hostId: host.id)
                     }
-                    .controlSize(.mini)
                     .buttonStyle(.borderedProminent)
                     .tint(DesignTokens.roleWarning)
                 } else if isActive {
                     Button(t.disconnect) {
                         store.disconnect(hostId: host.id)
                     }
-                    .controlSize(.mini)
                     .buttonStyle(.borderedProminent)
                     .tint(DesignTokens.roleDanger)
                 } else {
                     Button(t.connect) {
                         store.connect(hostId: host.id)
                     }
-                    .controlSize(.mini)
                     .buttonStyle(.borderedProminent)
                     .tint(DesignTokens.accent)
                 }
             }
+            .controlSize(.small)
         }
         .padding(10)
         .background(DesignTokens.surfacePopover)

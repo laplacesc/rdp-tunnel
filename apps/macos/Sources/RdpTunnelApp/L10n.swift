@@ -34,6 +34,27 @@ struct L10n: Sendable {
     let light: String
     let dark: String
 
+    // App update
+    let updateCheck: String
+    let updateChecking: String
+    let updateUpToDate: String
+    let updateCheckFailed: @Sendable (String) -> String
+    let updateNewVersion: @Sendable (String) -> String
+    let updateTitle: @Sendable (String) -> String
+    let updateCurrent: @Sendable (_ current: String, _ date: String) -> String
+    let updateViewOnGitHub: String
+    let updateDisconnects: @Sendable (Int) -> String
+    let updateLater: String
+    let updateDownloadAndUpdate: String
+    let updateDownloading: @Sendable (_ done: String, _ total: String) -> String
+    let updateInstalling: String
+    let updateNetwork: @Sendable (String) -> String
+    let updateRateLimited: String
+    let updateAssetMissing: String
+    let updateChecksum: String
+    let updateNotWritable: String
+    let updateDownloadManually: String
+
     // Popover
     let console: String
     let consoleTitle: String
@@ -163,6 +184,25 @@ struct L10n: Sendable {
         followSystem: "Follow System",
         light: "Light",
         dark: "Dark",
+        updateCheck: "Check for Updates",
+        updateChecking: "Checking…",
+        updateUpToDate: "Up to date",
+        updateCheckFailed: { "Check failed: \($0)" },
+        updateNewVersion: { "New version v\($0)" },
+        updateTitle: { "Version \($0) is available" },
+        updateCurrent: { "Current version v\($0) · released \($1)" },
+        updateViewOnGitHub: "View on GitHub",
+        updateDisconnects: { "Updating disconnects \($0) connected \($0 == 1 ? "host" : "hosts")" },
+        updateLater: "Later",
+        updateDownloadAndUpdate: "Download and Update",
+        updateDownloading: { "Downloading… \($0) / \($1)" },
+        updateInstalling: "Installing…",
+        updateNetwork: { "Network error: \($0)" },
+        updateRateLimited: "Too many requests, try again later",
+        updateAssetMissing: "This release has no package for this platform",
+        updateChecksum: "Checksum mismatch, update not installed",
+        updateNotWritable: "Cannot replace the application files",
+        updateDownloadManually: "Download from GitHub",
         console: "Console",
         consoleTitle: "RDP Tunnel Console",
         popoverSummary: { connected, streams in
@@ -283,6 +323,25 @@ struct L10n: Sendable {
         followSystem: "跟随系统",
         light: "浅色",
         dark: "深色",
+        updateCheck: "检查更新",
+        updateChecking: "正在检查…",
+        updateUpToDate: "已是最新版本",
+        updateCheckFailed: { "检查失败：\($0)" },
+        updateNewVersion: { "新版本 v\($0)" },
+        updateTitle: { "发现新版本 v\($0)" },
+        updateCurrent: { "当前版本 v\($0) · \($1) 发布" },
+        updateViewOnGitHub: "在 GitHub 查看",
+        updateDisconnects: { "更新会断开 \($0) 个已连接的主机" },
+        updateLater: "稍后再说",
+        updateDownloadAndUpdate: "下载并更新",
+        updateDownloading: { "正在下载… \($0) / \($1)" },
+        updateInstalling: "正在安装…",
+        updateNetwork: { "网络错误：\($0)" },
+        updateRateLimited: "请求过于频繁，请稍后再试",
+        updateAssetMissing: "此版本没有适用于本平台的安装包",
+        updateChecksum: "校验失败，未安装更新",
+        updateNotWritable: "无法替换应用文件",
+        updateDownloadManually: "在 GitHub 下载",
         console: "控制台",
         consoleTitle: "RDP Tunnel 控制台",
         popoverSummary: { "已连接 \($0) 台 · \($1) 个活动数据流" },
@@ -415,7 +474,10 @@ struct UiPrefsPickers: View {
                 .labelsHidden()
             } label: {
                 Label(languageName(store.languagePref), systemImage: "globe")
-                    .font(.system(size: 11.5, weight: .medium))
+                    .font(.system(size: 12, weight: .medium))
+                    .padding(.horizontal, 6)
+                    .frame(height: 26)
+                    .contentShape(Rectangle())
             }
             // .borderlessButton draws the label via AppKit and drops the font/foreground below.
             .menuStyle(.button)
@@ -443,8 +505,8 @@ struct UiPrefsPickers: View {
             store.setUiPrefs(theme: theme)
         } label: {
             Image(systemName: icon)
-                .font(.system(size: 11, weight: .medium))
-                .frame(width: 24, height: 18)
+                .font(.system(size: 12, weight: .medium))
+                .frame(width: 28, height: 22)
                 .foregroundStyle(selected ? DesignTokens.textPrimary : DesignTokens.textTertiary)
                 .background {
                     if selected {

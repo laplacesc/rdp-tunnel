@@ -7,6 +7,7 @@ pub mod state;
 pub mod svc;
 pub mod telemetry;
 pub mod tls;
+pub mod update;
 
 pub use config::{
     AppConfig, ConfigError, ForwardRule, HostProfile, RuleKind, TlsPolicy, UiLanguage, UiTheme,

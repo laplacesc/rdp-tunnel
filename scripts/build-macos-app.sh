@@ -51,7 +51,9 @@ if [[ -n "$OLD_FFI_PATH" && "$OLD_FFI_PATH" != "@executable_path/libclient_ffi.d
   install_name_tool -change "$OLD_FFI_PATH" "@executable_path/libclient_ffi.dylib" "$APP_BUNDLE/Contents/MacOS/RdpTunnelApp"
 fi
 
-cat > "$APP_BUNDLE/Contents/Info.plist" <<'PLIST'
+# Same source as the release tag check in CI and client-core's update check.
+VERSION="$(sed -n 's/^version = "\(.*\)"$/\1/p' "$ROOT/Cargo.toml" | head -1)"
+cat > "$APP_BUNDLE/Contents/Info.plist" <<PLIST
 <?xml version="1.0" encoding="UTF-8"?>
 <!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">
 <plist version="1.0">
@@ -69,9 +71,9 @@ cat > "$APP_BUNDLE/Contents/Info.plist" <<'PLIST'
   <key>CFBundlePackageType</key>
   <string>APPL</string>
   <key>CFBundleShortVersionString</key>
-  <string>1.1.1</string>
+  <string>$VERSION</string>
   <key>CFBundleVersion</key>
-  <string>8</string>
+  <string>$VERSION</string>
   <key>LSMinimumSystemVersion</key>
   <string>14.0</string>
   <key>LSUIElement</key>

@@ -46,7 +46,7 @@ h2 {
 }
 
 /* One focus ring for everything that is not a text input (inputs use the accent bottom border). */
-:is(.btn, .host-item, .segment, .switch, .log-panel > summary):focus-visible,
+:is(.btn, .host-item, .segment, .switch, .log-panel > summary, .version-button):focus-visible,
 .lang-menu:focus-within {
   outline: 2px solid var(--accent);
   outline-offset: 1px;
@@ -147,6 +147,90 @@ h2 {
   align-items: center;
   justify-content: space-between;
   gap: var(--space-sm);
+}
+
+/* Version / check-for-updates button (bottom-left of the sidebar). */
+.version-button {
+  position: relative;
+  align-self: flex-start;
+  display: inline-flex;
+  align-items: center;
+  gap: var(--space-xs);
+  max-width: 100%;
+  min-height: 24px;
+  padding: 2px var(--space-xs);
+  margin-left: calc(-1 * var(--space-xs));
+  background: none;
+  border: none;
+  border-radius: var(--radius-control);
+  color: var(--text-tertiary);
+  font-size: var(--type-caption-size);
+  text-align: left;
+  cursor: pointer;
+}
+
+.version-button:hover {
+  background: var(--control-fill-hover);
+  color: var(--text-secondary);
+}
+
+.version-button[aria-busy="true"] {
+  cursor: progress;
+}
+
+.version-ok {
+  color: var(--role-success);
+}
+
+.version-failed {
+  color: var(--role-danger);
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.version-new {
+  color: var(--accent);
+}
+
+.version-badge {
+  position: absolute;
+  top: 0;
+  right: -6px;
+  width: 8px;
+  height: 8px;
+  border-radius: 50%;
+  background: var(--accent);
+  box-shadow: 0 0 0 2px var(--surface-sidebar);
+  animation: fade-in 150ms ease-out;
+}
+
+.spinner {
+  width: 12px;
+  height: 12px;
+  border: 1.5px solid var(--stroke-divider);
+  border-top-color: var(--accent);
+  border-radius: 50%;
+  animation: spin 800ms linear infinite;
+}
+
+@keyframes spin {
+  to {
+    transform: rotate(360deg);
+  }
+}
+
+@keyframes fade-in {
+  from {
+    opacity: 0;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .spinner,
+  .version-badge {
+    animation: none;
+  }
 }
 
 .pref-row svg {
@@ -597,12 +681,53 @@ h2 {
   background: var(--surface-log);
   border: 1px solid var(--stroke-divider);
   border-radius: var(--radius-control);
-  height: 180px;
   overflow-y: auto;
   padding: var(--space-sm) var(--space-md);
   display: flex;
   flex-direction: column;
   gap: var(--space-xs);
+}
+
+/* Open log fills the space below the rules (as in the macOS console); 4+ rules scroll instead of pushing it off-screen. */
+.detail-pane:has(> .log-panel[open]) > .rules-section {
+  flex: none;
+}
+
+.detail-pane:has(> .log-panel[open]) > .rules-section:has(> .rules-scroll) {
+  flex: 0 1 auto;
+  min-height: 0;
+  display: flex;
+  flex-direction: column;
+}
+
+.detail-pane:has(> .log-panel[open]) .rules-scroll {
+  min-height: 120px;
+  overflow-y: auto;
+}
+
+.detail-pane > .log-panel[open] {
+  flex: 1 1 0;
+  min-height: 180px;
+  display: flex;
+  flex-direction: column;
+}
+
+/* Chromium wraps <details> content in ::details-content (block); it must pass the height down too. */
+.log-panel[open]::details-content {
+  flex: 1;
+  min-height: 0;
+  display: flex;
+  flex-direction: column;
+}
+
+.log-panel[open] .log-body {
+  flex: 1;
+  min-height: 0;
+}
+
+.log-panel[open] .log-drawer {
+  flex: 1;
+  min-height: 80px;
 }
 
 .log-line {
@@ -669,6 +794,68 @@ h2 {
 
 .modal-confirm {
   width: 380px;
+}
+
+.update-dialog .caption {
+  font-size: var(--type-caption-size);
+}
+
+.update-dialog h2 + p {
+  margin-top: var(--space-xs);
+}
+
+.update-notes {
+  max-height: 160px;
+  overflow-y: auto;
+  padding: var(--space-md);
+  background: var(--surface-log);
+  border: 1px solid var(--stroke-divider);
+  border-radius: var(--radius-control);
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+  font-size: 13px;
+  line-height: 1.5;
+}
+
+.update-dialog .link {
+  align-self: flex-start;
+  color: var(--accent);
+  text-decoration: none;
+}
+
+.update-dialog .link:hover {
+  text-decoration: underline;
+}
+
+.update-caution {
+  padding: var(--space-sm) var(--space-md);
+  color: var(--role-warning);
+  background: var(--role-warning-bg);
+  border: 1px solid var(--role-warning-border);
+  border-radius: var(--radius-control);
+}
+
+.update-error {
+  color: var(--role-danger);
+}
+
+.update-progress {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-xs);
+}
+
+.progress-track {
+  height: 4px;
+  border-radius: 2px;
+  background: var(--stroke-divider);
+  overflow: hidden;
+}
+
+.progress-fill {
+  height: 100%;
+  background: var(--accent);
+  transition: width 150ms linear;
 }
 
 .field-list {

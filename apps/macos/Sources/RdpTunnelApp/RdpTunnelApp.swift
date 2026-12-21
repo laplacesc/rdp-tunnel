@@ -20,6 +20,7 @@ struct RdpTunnelDesktopApp: App {
         Window(store.t.consoleTitle, id: "console") {
             ConsoleView()
                 .environmentObject(store)
+                .environmentObject(store.updater)
                 .environment(\.t, store.t)
         }
         .defaultSize(width: 1040, height: 680)

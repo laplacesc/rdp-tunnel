@@ -88,6 +88,27 @@ export interface Messages {
   followSystem: string;
   light: string;
   dark: string;
+  update: {
+    check: string;
+    checking: string;
+    upToDate: string;
+    checkFailed: (reason: string) => string;
+    newVersion: (v: string) => string;
+    title: (v: string) => string;
+    current: (cur: string, date: string) => string;
+    viewOnGitHub: string;
+    disconnects: (n: number) => string;
+    later: string;
+    downloadAndUpdate: string;
+    downloading: (done: string, total: string) => string;
+    installing: string;
+    network: (detail: string) => string;
+    rateLimited: string;
+    assetMissing: string;
+    checksum: string;
+    notWritable: string;
+    downloadManually: string;
+  };
 }
 
 export const messages: Record<Lang, Messages> = {
@@ -168,6 +189,27 @@ export const messages: Record<Lang, Messages> = {
     followSystem: "Follow System",
     light: "Light",
     dark: "Dark",
+    update: {
+      check: "Check for Updates",
+      checking: "Checking…",
+      upToDate: "Up to date",
+      checkFailed: (reason) => `Check failed: ${reason}`,
+      newVersion: (v) => `New version v${v}`,
+      title: (v) => `Version ${v} is available`,
+      current: (cur, date) => `Current version v${cur} · released ${date}`,
+      viewOnGitHub: "View on GitHub",
+      disconnects: (n) => `Updating disconnects ${n} connected ${n === 1 ? "host" : "hosts"}`,
+      later: "Later",
+      downloadAndUpdate: "Download and Update",
+      downloading: (done, total) => `Downloading… ${done} / ${total}`,
+      installing: "Installing…",
+      network: (detail) => `Network error: ${detail}`,
+      rateLimited: "Too many requests, try again later",
+      assetMissing: "This release has no package for this platform",
+      checksum: "Checksum mismatch, update not installed",
+      notWritable: "Cannot replace the application files",
+      downloadManually: "Download from GitHub",
+    },
   },
   "zh-Hans": {
     status: {
@@ -246,6 +288,27 @@ export const messages: Record<Lang, Messages> = {
     followSystem: "跟随系统",
     light: "浅色",
     dark: "深色",
+    update: {
+      check: "检查更新",
+      checking: "正在检查…",
+      upToDate: "已是最新版本",
+      checkFailed: (reason) => `检查失败：${reason}`,
+      newVersion: (v) => `新版本 v${v}`,
+      title: (v) => `发现新版本 v${v}`,
+      current: (cur, date) => `当前版本 v${cur} · ${date} 发布`,
+      viewOnGitHub: "在 GitHub 查看",
+      disconnects: (n) => `更新会断开 ${n} 个已连接的主机`,
+      later: "稍后再说",
+      downloadAndUpdate: "下载并更新",
+      downloading: (done, total) => `正在下载… ${done} / ${total}`,
+      installing: "正在安装…",
+      network: (detail) => `网络错误：${detail}`,
+      rateLimited: "请求过于频繁，请稍后再试",
+      assetMissing: "此版本没有适用于本平台的安装包",
+      checksum: "校验失败，未安装更新",
+      notWritable: "无法替换应用文件",
+      downloadManually: "在 GitHub 下载",
+    },
   },
 };
 

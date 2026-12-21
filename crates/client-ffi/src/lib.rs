@@ -8,8 +8,10 @@ use client_core::keyring::{FileCredentialStore, MemoryCredentialStore};
 use client_core::manager::TunnelManager;
 use client_core::state::HostState;
 use client_core::telemetry::{CoreEvent, HostTelemetry, LogEntry, LogLevel, RuleTelemetry};
+use client_core::update::{ReleaseInfo, UpdateError};
 use std::path::PathBuf;
 use std::sync::Arc;
+use std::sync::atomic::{AtomicBool, Ordering};
 use tokio::runtime::Runtime;
 
 uniffi::setup_scaffolding!();
@@ -453,6 +455,118 @@ impl From<CoreEvent> for FfiCoreEvent {
 #[uniffi::export(callback_interface)]
 pub trait EventObserver: Send + Sync {
     fn on_event(&self, event: FfiCoreEvent);
+}
+
+#[derive(Debug, Clone, uniffi::Record)]
+pub struct FfiReleaseInfo {
+    pub version: String,
+    pub published_at: String,
+    pub notes: String,
+    pub html_url: String,
+    pub asset_name: String,
+    pub asset_url: String,
+    pub asset_size: u64,
+    pub sums_url: String,
+}
+
+impl From<ReleaseInfo> for FfiReleaseInfo {
+    fn from(r: ReleaseInfo) -> Self {
+        Self {
+            version: r.version,
+            published_at: r.published_at,
+            notes: r.notes,
+            html_url: r.html_url,
+            asset_name: r.asset_name,
+            asset_url: r.asset_url,
+            asset_size: r.asset_size,
+            sums_url: r.sums_url,
+        }
+    }
+}
+
+impl From<FfiReleaseInfo> for ReleaseInfo {
+    fn from(r: FfiReleaseInfo) -> Self {
+        Self {
+            version: r.version,
+            published_at: r.published_at,
+            notes: r.notes,
+            html_url: r.html_url,
+            asset_name: r.asset_name,
+            asset_url: r.asset_url,
+            asset_size: r.asset_size,
+            sums_url: r.sums_url,
+        }
+    }
+}
+
+#[derive(Debug, thiserror::Error, uniffi::Error)]
+pub enum FfiUpdateError {
+    #[error("{detail}")]
+    Network { detail: String },
+    #[error("rate limited")]
+    RateLimited,
+    #[error("asset missing: {name}")]
+    AssetMissing { name: String },
+    #[error("checksum mismatch")]
+    Checksum,
+    #[error("cancelled")]
+    Cancelled,
+    #[error("not writable")]
+    NotWritable,
+    #[error("{detail}")]
+    Io { detail: String },
+}
+
+impl From<UpdateError> for FfiUpdateError {
+    fn from(e: UpdateError) -> Self {
+        match e {
+            UpdateError::Network(detail) => Self::Network { detail },
+            UpdateError::RateLimited => Self::RateLimited,
+            UpdateError::AssetMissing(name) => Self::AssetMissing { name },
+            UpdateError::Checksum => Self::Checksum,
+            UpdateError::Cancelled => Self::Cancelled,
+            UpdateError::NotWritable => Self::NotWritable,
+            UpdateError::Io(detail) => Self::Io { detail },
+        }
+    }
+}
+
+#[uniffi::export(callback_interface)]
+pub trait UpdateProgressObserver: Send + Sync {
+    fn on_progress(&self, downloaded: u64, total: u64);
+}
+
+static UPDATE_CANCEL: AtomicBool = AtomicBool::new(false);
+
+#[uniffi::export]
+pub fn app_version() -> String {
+    client_core::update::current_version().to_string()
+}
+
+/// Blocking network call; run off the main thread. `None` = up to date.
+#[uniffi::export]
+pub fn check_for_update() -> Result<Option<FfiReleaseInfo>, FfiUpdateError> {
+    Ok(client_core::update::check_latest()?.map(Into::into))
+}
+
+/// Blocking; returns the verified file path. One download at a time.
+#[uniffi::export]
+pub fn download_update(
+    info: FfiReleaseInfo,
+    observer: Box<dyn UpdateProgressObserver>,
+) -> Result<String, FfiUpdateError> {
+    UPDATE_CANCEL.store(false, Ordering::Relaxed);
+    let path = client_core::update::download(
+        &info.into(),
+        |done, total| observer.on_progress(done, total),
+        &UPDATE_CANCEL,
+    )?;
+    Ok(path.display().to_string())
+}
+
+#[uniffi::export]
+pub fn cancel_update_download() {
+    UPDATE_CANCEL.store(true, Ordering::Relaxed);
 }
 
 #[derive(uniffi::Object)]
