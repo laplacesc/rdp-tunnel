@@ -1,0 +1,325 @@
+<!DOCTYPE html>
+
+<html lang="zh-CN"><head>
+<meta charset="utf-8"/>
+<meta content="width=device-width, initial-scale=1.0" name="viewport"/>
+<title>rdptun - 版本更新</title>
+<link href="https://fonts.googleapis.com/css2?family=Material+Symbols+Outlined:wght,FILL@100..700,0..1&display=swap" rel="stylesheet"/>
+<link href="https://fonts.googleapis.com/css2?family=Material+Symbols+Outlined:wght,FILL@100..700,0..1&display=swap" rel="stylesheet"/>
+<link href="https://fonts.googleapis.com/css2?family=Segoe+UI+Variable,+system-ui,+sans-serif:wght@100..900&display=swap" rel="stylesheet"/>
+<script src="https://cdn.tailwindcss.com?plugins=forms,container-queries"></script>
+<script id="tailwind-config">
+    tailwind.config = {
+      darkMode: "class",
+      theme: {
+        extend: {
+          "colors": {
+            "on-tertiary-fixed": "#311300",
+            "on-tertiary-container": "#ffe7da",
+            "on-tertiary-fixed-variant": "#723600",
+            "primary-fixed-dim": "#a3c9ff",
+            "surface-bright": "#f9f9f9",
+            "surface-dim": "#dadada",
+            "tertiary-fixed": "#ffdcc6",
+            "on-primary-fixed": "#001c39",
+            "on-tertiary": "#ffffff",
+            "secondary-fixed-dim": "#b0c8ed",
+            "inverse-surface": "#2f3131",
+            "background": "#f9f9f9",
+            "secondary-container": "#c1d9ff",
+            "tertiary-fixed-dim": "#ffb786",
+            "on-primary-container": "#e3ecff",
+            "secondary": "#486080",
+            "on-secondary": "#ffffff",
+            "surface-tint": "#0060ab",
+            "primary": "#005396",
+            "on-primary": "#ffffff",
+            "surface-container-lowest": "#ffffff",
+            "surface-container-low": "#f3f3f3",
+            "on-primary-fixed-variant": "#004883",
+            "on-secondary-fixed": "#001c39",
+            "outline": "#717783",
+            "surface": "#f9f9f9",
+            "surface-container": "#eeeeee",
+            "outline-variant": "#c1c7d3",
+            "on-surface-variant": "#414751",
+            "inverse-on-surface": "#f1f1f1",
+            "surface-container-highest": "#e2e2e2",
+            "tertiary-container": "#a85300",
+            "primary-container": "#0f6cbd",
+            "tertiary": "#834000",
+            "primary-fixed": "#d3e3ff",
+            "inverse-primary": "#a3c9ff",
+            "on-surface": "#1a1c1c",
+            "error": "#ba1a1a",
+            "surface-variant": "#e2e2e2",
+            "on-error": "#ffffff",
+            "on-background": "#1a1c1c",
+            "surface-container-high": "#e8e8e8",
+            "on-error-container": "#93000a",
+            "secondary-fixed": "#d3e3ff",
+            "on-secondary-container": "#475f7f",
+            "on-secondary-fixed-variant": "#304867",
+            "error-container": "#ffdad6"
+          },
+          "borderRadius": {
+            "DEFAULT": "0.125rem",
+            "lg": "0.25rem",
+            "xl": "0.5rem",
+            "full": "0.75rem"
+          },
+          "spacing": {
+            "margin": "1.5rem",
+            "space-md": "0.75rem",
+            "space-lg": "1rem",
+            "space-xl": "1.5rem",
+            "gutter": "1rem",
+            "space-sm": "0.5rem",
+            "space-xs": "0.25rem"
+          },
+          "fontFamily": {
+            "label-md": ["\"Segoe UI Variable, system-ui, sans-serif\""],
+            "headline-lg": ["\"Segoe UI Variable, system-ui, sans-serif\""],
+            "body-lg": ["\"Segoe UI Variable, system-ui, sans-serif\""],
+            "headline-md": ["\"Segoe UI Variable, system-ui, sans-serif\""],
+            "label-sm": ["\"Segoe UI Variable, system-ui, sans-serif\""],
+            "body-md": ["\"Segoe UI Variable, system-ui, sans-serif\""],
+            "label-lg": ["\"Segoe UI Variable, system-ui, sans-serif\""],
+            "body-sm": ["\"Segoe UI Variable, system-ui, sans-serif\""],
+            "headline-sm": ["\"Segoe UI Variable, system-ui, sans-serif\""]
+          },
+          "fontSize": {
+            "label-md": ["12px", { "lineHeight": "16px", "fontWeight": "600" }],
+            "headline-lg": ["28px", { "lineHeight": "36px", "fontWeight": "600" }],
+            "body-lg": ["16px", { "lineHeight": "22px", "fontWeight": "400" }],
+            "headline-md": ["20px", { "lineHeight": "28px", "fontWeight": "600" }],
+            "label-sm": ["11px", { "lineHeight": "14px", "fontWeight": "500" }],
+            "body-md": ["14px", { "lineHeight": "20px", "fontWeight": "400" }],
+            "label-lg": ["14px", { "lineHeight": "20px", "fontWeight": "600" }],
+            "body-sm": ["12px", { "lineHeight": "16px", "fontWeight": "400" }],
+            "headline-sm": ["16px", { "lineHeight": "22px", "fontWeight": "600" }]
+          }
+        }
+      }
+    }
+  </script>
+<style>
+    .material-symbols-outlined {
+      font-variation-settings: 'FILL' 0, 'wght' 400, 'GRAD' 0, 'opsz' 20;
+      font-size: 18px;
+      line-height: 1;
+      user-select: none;
+    }
+    .fluent-dialog-shadow {
+      box-shadow: 0 2px 4px rgba(0, 0, 0, 0.08), 0 16px 32px rgba(0, 0, 0, 0.14);
+    }
+    .fluent-window-shadow {
+      box-shadow: 0 12px 40px rgba(0, 0, 0, 0.16), 0 0 0 1px rgba(0, 0, 0, 0.08);
+    }
+    .custom-scrollbar::-webkit-scrollbar {
+      width: 6px;
+    }
+    .custom-scrollbar::-webkit-scrollbar-track {
+      background: transparent;
+    }
+    .custom-scrollbar::-webkit-scrollbar-thumb {
+      background: rgba(113, 119, 131, 0.35);
+      border-radius: 3px;
+    }
+  </style>
+</head>
+<body class="bg-surface-dim min-h-screen flex items-center justify-center p-space-xl antialiased text-on-surface font-body-md text-body-md">
+<!-- Windows 11 1060x640 Desktop Window Frame -->
+<div class="relative w-[1060px] h-[640px] bg-surface rounded-xl fluent-window-shadow overflow-hidden flex flex-row select-none">
+<!-- Left Sidebar (260px wide) -->
+<aside class="w-[260px] shrink-0 h-full bg-surface-container-low flex flex-col justify-between p-space-md border-r border-outline-variant/60">
+<!-- Top Section: Header + Host List -->
+<div class="flex flex-col gap-space-md">
+<!-- Sidebar Header -->
+<div class="flex items-center justify-between px-space-xs pt-space-xs">
+<h1 class="font-headline-sm text-headline-sm text-on-surface tracking-tight">主机</h1>
+<button class="h-8 px-space-md rounded-lg bg-primary-container text-on-primary font-label-md text-label-md flex items-center gap-space-xs hover:bg-primary transition-colors duration-150" type="button">
+<span class="material-symbols-outlined">add</span>
+<span>添加主机</span>
+</button>
+</div>
+<!-- Host List -->
+<nav aria-label="主机列表" class="flex flex-col gap-space-xs">
+<!-- 1. Lab Jump Host (Connected) -->
+<button class="w-full h-10 px-space-sm rounded-lg flex items-center justify-between text-on-surface-variant hover:bg-surface-container-high hover:text-on-surface transition-colors duration-150" type="button">
+<div class="flex items-center gap-space-sm min-w-0">
+<span class="material-symbols-outlined text-on-surface-variant">dns</span>
+<span class="font-body-md text-body-md truncate">Lab Jump Host</span>
+</div>
+<span class="h-6 px-space-sm rounded-lg bg-secondary-fixed text-on-secondary-fixed-variant font-label-sm text-label-sm flex items-center shrink-0">已连接</span>
+</button>
+<!-- 2. TMP Many (Selected) -->
+<button class="relative w-full h-10 px-space-sm rounded-lg bg-surface-container-highest flex items-center justify-between text-on-surface font-label-lg text-label-lg transition-colors duration-150" type="button">
+<span class="absolute left-0 top-2 bottom-2 w-[3px] rounded-full bg-primary-container"></span>
+<div class="flex items-center gap-space-sm min-w-0 pl-space-xs">
+<span class="material-symbols-outlined text-primary-container">computer</span>
+<span class="truncate">TMP Many</span>
+</div>
+<span class="h-6 px-space-sm rounded-lg bg-surface-container-lowest border border-outline-variant/60 text-on-surface-variant font-label-sm text-label-sm flex items-center shrink-0">空闲</span>
+</button>
+<!-- 3. Build Server (Idle) -->
+<button class="w-full h-10 px-space-sm rounded-lg flex items-center justify-between text-on-surface-variant hover:bg-surface-container-high hover:text-on-surface transition-colors duration-150" type="button">
+<div class="flex items-center gap-space-sm min-w-0">
+<span class="material-symbols-outlined text-on-surface-variant">terminal</span>
+<span class="font-body-md text-body-md truncate">Build Server</span>
+</div>
+<span class="h-6 px-space-sm rounded-lg bg-surface-container-high text-on-surface-variant font-label-sm text-label-sm flex items-center shrink-0">空闲</span>
+</button>
+<!-- 4. Staging (Retry #2) -->
+<button class="w-full h-10 px-space-sm rounded-lg flex items-center justify-between text-on-surface-variant hover:bg-surface-container-high hover:text-on-surface transition-colors duration-150" type="button">
+<div class="flex items-center gap-space-sm min-w-0">
+<span class="material-symbols-outlined text-on-surface-variant">storage</span>
+<span class="font-body-md text-body-md truncate">Staging</span>
+</div>
+<span class="h-6 px-space-sm rounded-lg bg-tertiary-fixed text-on-tertiary-fixed-variant font-label-sm text-label-sm flex items-center shrink-0">重试 #2</span>
+</button>
+</nav>
+</div>
+<!-- Sidebar Footer -->
+<div class="flex flex-col gap-space-sm pt-space-md border-t border-outline-variant/50">
+<!-- Row 1: Theme segmented control + Language menu button -->
+<div class="flex items-center justify-between gap-space-sm">
+<div class="flex items-center bg-surface-container-high p-0.5 rounded-lg border border-outline-variant/40">
+<button class="w-7 h-7 rounded-lg flex items-center justify-center text-on-surface-variant hover:text-on-surface" title="跟随系统" type="button">
+<span class="material-symbols-outlined">contrast</span>
+</button>
+<button class="w-7 h-7 rounded-lg bg-surface-container-lowest text-primary-container shadow-sm flex items-center justify-center" title="浅色模式" type="button">
+<span class="material-symbols-outlined">light_mode</span>
+</button>
+<button class="w-7 h-7 rounded-lg flex items-center justify-center text-on-surface-variant hover:text-on-surface" title="深色模式" type="button">
+<span class="material-symbols-outlined">dark_mode</span>
+</button>
+</div>
+<button class="h-8 px-space-sm rounded-lg bg-surface-container-lowest border border-outline-variant/70 text-on-surface font-label-md text-label-md flex items-center gap-space-xs hover:bg-surface-container-high transition-colors" type="button">
+<span class="material-symbols-outlined text-on-surface-variant">translate</span>
+<span>跟随系统</span>
+</button>
+</div>
+<!-- Row 2: Version text button with blue dot badge -->
+<div class="flex items-center justify-start">
+<button class="relative px-space-xs py-space-xs rounded-lg text-on-surface-variant hover:text-on-surface hover:bg-surface-container-high font-label-sm text-label-sm flex items-center gap-space-xs transition-colors" type="button">
+<span class="material-symbols-outlined">info</span>
+<span>v1.1.1</span>
+<span class="absolute top-0.5 right-0.5 w-2 h-2 rounded-full bg-primary-container"></span>
+</button>
+</div>
+</div>
+</aside>
+<!-- Main Pane (Dimmed behind scrim) -->
+<main class="flex-1 h-full bg-surface-container-low/40 p-space-xl flex flex-col gap-space-lg overflow-hidden">
+<!-- Host Detail Header -->
+<div class="flex items-center justify-between">
+<div class="flex items-center gap-space-md">
+<h2 class="font-headline-md text-headline-md text-on-surface">TMP Many</h2>
+<span class="h-6 px-space-sm rounded-lg bg-surface-container-high text-on-surface-variant font-label-sm text-label-sm flex items-center">空闲</span>
+</div>
+<div class="flex items-center gap-space-sm">
+<button class="h-8 px-space-md rounded-lg bg-surface-container-lowest border border-outline-variant text-on-surface font-label-md text-label-md" type="button">编辑</button>
+<button class="h-8 px-space-md rounded-lg bg-primary-container text-on-primary font-label-md text-label-md" type="button">连接隧道</button>
+</div>
+</div>
+<!-- Stats Cards Grid -->
+<div class="grid grid-cols-4 gap-gutter">
+<div class="bg-surface-container-lowest border border-outline-variant/70 rounded-xl p-space-lg flex flex-col gap-space-xs">
+<span class="font-label-sm text-label-sm text-on-surface-variant">活动流</span>
+<span class="font-headline-md text-headline-md text-on-surface">0</span>
+</div>
+<div class="bg-surface-container-lowest border border-outline-variant/70 rounded-xl p-space-lg flex flex-col gap-space-xs">
+<span class="font-label-sm text-label-sm text-on-surface-variant">发送</span>
+<span class="font-headline-md text-headline-md text-on-surface">0 B</span>
+</div>
+<div class="bg-surface-container-lowest border border-outline-variant/70 rounded-xl p-space-lg flex flex-col gap-space-xs">
+<span class="font-label-sm text-label-sm text-on-surface-variant">接收</span>
+<span class="font-headline-md text-headline-md text-on-surface">0 B</span>
+</div>
+<div class="bg-surface-container-lowest border border-outline-variant/70 rounded-xl p-space-lg flex flex-col gap-space-xs">
+<span class="font-label-sm text-label-sm text-on-surface-variant">代理代数</span>
+<span class="font-headline-md text-headline-md text-on-surface">1</span>
+</div>
+</div>
+<!-- Forwarding Rules Table Card -->
+<div class="bg-surface-container-lowest border border-outline-variant/70 rounded-xl p-space-lg flex-1 flex flex-col gap-space-md">
+<div class="flex items-center justify-between">
+<h3 class="font-headline-sm text-headline-sm text-on-surface">转发规则</h3>
+<span class="font-body-sm text-body-sm text-on-surface-variant">共 2 条规则</span>
+</div>
+<div class="border border-outline-variant/50 rounded-lg overflow-hidden">
+<table class="w-full text-left border-collapse">
+<thead>
+<tr class="bg-surface-container-low border-b border-outline-variant/50 text-on-surface-variant font-label-md text-label-md">
+<th class="py-space-sm px-space-md">名称</th>
+<th class="py-space-sm px-space-md">本地端口</th>
+<th class="py-space-sm px-space-md">远程目标</th>
+<th class="py-space-sm px-space-md">协议</th>
+</tr>
+</thead>
+<tbody class="divide-y divide-outline-variant/40 font-body-md text-body-md text-on-surface">
+<tr>
+<td class="py-space-sm px-space-md">RDP 主桌面</td>
+<td class="py-space-sm px-space-md">13389</td>
+<td class="py-space-sm px-space-md">10.0.4.12:3389</td>
+<td class="py-space-sm px-space-md">TCP</td>
+</tr>
+<tr>
+<td class="py-space-sm px-space-md">内部管理后台</td>
+<td class="py-space-sm px-space-md">18443</td>
+<td class="py-space-sm px-space-md">10.0.4.12:443</td>
+<td class="py-space-sm px-space-md">TCP</td>
+</tr>
+</tbody>
+</table>
+</div>
+</div>
+</main>
+<!-- 40% Black Scrim Overlay with Two Fluent ContentDialog Variants Side by Side -->
+<div class="absolute inset-0 bg-on-surface/40 flex items-center justify-center gap-space-xl p-space-xl z-20">
+<!-- Variant 1: Primary ContentDialog (440px wide) -->
+<section aria-labelledby="dialog-title-1" class="w-[440px] bg-surface-container-lowest rounded-xl border border-outline-variant/70 fluent-dialog-shadow p-space-xl flex flex-col gap-space-md" role="dialog">
+<div class="flex flex-col gap-space-xs">
+<h2 class="font-headline-md text-headline-md text-on-surface" id="dialog-title-1">发现新版本 v1.2.0</h2>
+<p class="font-body-sm text-body-sm text-on-surface-variant">当前版本 v1.1.1 · 2026-12-20 发布</p>
+</div>
+<!-- Scrollable Release Notes Box -->
+<div class="max-h-[160px] overflow-y-auto custom-scrollbar bg-surface-container-low rounded-lg p-space-md border border-outline-variant/40">
+<ul class="list-disc pl-space-lg space-y-space-xs font-body-sm text-body-sm text-on-surface">
+<li>修复诊断日志无法滚动</li>
+<li>新增检查更新</li>
+<li>优化多主机并发隧道稳定性</li>
+<li>支持本地端口冲突检测提示</li>
+</ul>
+</div>
+<div>
+<a class="font-label-md text-label-md text-primary-container hover:underline inline-flex items-center gap-space-xs" href="#">
+<span>在 GitHub 查看</span>
+<span class="material-symbols-outlined">open_in_new</span>
+</a>
+</div>
+<!-- Footer Buttons -->
+<div class="flex items-center justify-end gap-space-sm pt-space-sm">
+<button class="h-8 px-space-md rounded-lg bg-surface-container-lowest border border-outline-variant text-on-surface font-label-md text-label-md hover:bg-surface-container-low transition-colors" type="button">稍后再说</button>
+<button class="h-8 px-space-md rounded-lg bg-primary-container text-on-primary font-label-md text-label-md hover:bg-primary transition-colors" type="button">下载并更新</button>
+</div>
+</section>
+<!-- Variant 2: In-progress Download ContentDialog (440px wide) -->
+<section aria-labelledby="dialog-title-2" class="w-[440px] bg-surface-container-lowest rounded-xl border border-outline-variant/70 fluent-dialog-shadow p-space-xl flex flex-col gap-space-lg" role="dialog">
+<h2 class="font-headline-md text-headline-md text-on-surface" id="dialog-title-2">发现新版本 v1.2.0</h2>
+<div class="flex flex-col gap-space-sm">
+<!-- 4px height progress bar at 62% -->
+<div class="w-full h-1 bg-surface-container-high rounded-full overflow-hidden">
+<div class="h-full w-[62%] bg-primary-container rounded-full"></div>
+</div>
+<p class="font-body-sm text-body-sm text-on-surface-variant">正在下载… 12.4 MB / 20.0 MB</p>
+</div>
+<!-- Footer Button -->
+<div class="flex items-center justify-end pt-space-xs">
+<button class="h-8 px-space-md rounded-lg bg-surface-container-lowest border border-outline-variant text-on-surface font-label-md text-label-md hover:bg-surface-container-low transition-colors" type="button">取消</button>
+</div>
+</section>
+</div>
+</div>
+</body></html>
