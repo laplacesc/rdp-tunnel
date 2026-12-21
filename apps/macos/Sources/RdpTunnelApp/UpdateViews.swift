@@ -17,7 +17,7 @@ struct VersionButton: View {
                 case .upToDate:
                     Image(systemName: "checkmark")
                     Text(t.updateUpToDate)
-                case .failed(let reason):
+                case .failed(let reason, _):
                     Text(t.updateCheckFailed(reason)).lineLimit(1).truncationMode(.tail)
                 case .idle:
                     if let info = updater.available {
@@ -54,7 +54,9 @@ struct VersionButton: View {
 
     /// The failure line is truncated in the sidebar; the tooltip carries the full reason.
     private var helpText: String {
-        if case .failed(let reason) = updater.button { return t.updateCheckFailed(reason) }
+        if case .failed(let reason, let detail) = updater.button {
+            return [t.updateCheckFailed(reason), detail].compactMap { $0 }.joined(separator: "\n")
+        }
         return t.updateCheck
     }
 
@@ -118,10 +120,10 @@ struct UpdateSheet: View {
             }
 
             switch state {
-            case .prompt(let error, let manualLink):
+            case .prompt(let error, let detail, let manualLink):
                 if let error {
                     HStack(spacing: 6) {
-                        Text(error).foregroundStyle(DesignTokens.roleDanger)
+                        Text(error).foregroundStyle(DesignTokens.roleDanger).help(detail ?? "")
                         if manualLink, let url = URL(string: info.htmlUrl) {
                             Link(t.updateDownloadManually, destination: url)
                         }

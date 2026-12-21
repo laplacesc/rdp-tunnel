@@ -18,7 +18,7 @@ Both controllers SHALL show the running version as `v<major>.<minor>.<patch>` at
 - **THEN** the text "rdptun v1 · IronRDP" is no longer shown
 
 ### Requirement: Manual update check
-Activating the version button SHALL query the latest stable release and show the outcome inline in the button: "正在检查…" with a spinner while running, "已是最新版本" for 3 seconds when no newer version exists, or a one-line failure reason for 5 seconds. If a newer version exists, the update dialog SHALL open. While a check or download is running the button SHALL NOT start another check.
+Activating the version button SHALL query the latest stable release and show the outcome inline in the button: "正在检查…" with a spinner while running, "已是最新版本" for 3 seconds when no newer version exists, or a one-line failure reason for 5 seconds. A network failure SHALL be retried once after a short pause before it is reported, and SHALL be reported as a short message whose tooltip carries what to check and the raw error. If a newer version exists, the update dialog SHALL open. While a check or download is running the button SHALL NOT start another check.
 
 #### Scenario: Already up to date
 - **WHEN** the user clicks "v1.1.1" and the latest stable release is v1.1.1
@@ -29,8 +29,8 @@ Activating the version button SHALL query the latest stable release and show the
 - **THEN** the update dialog for v1.2.0 opens
 
 #### Scenario: Network failure
-- **WHEN** the user clicks the version button and the release query fails or times out after 15 seconds
-- **THEN** the button shows "检查失败：<reason>" for 5 seconds and no dialog opens
+- **WHEN** the user clicks the version button and the release query fails twice (the second attempt is an automatic retry) or times out after 15 seconds
+- **THEN** the button shows "检查失败：无法连接 GitHub" for 5 seconds, its tooltip reads "请检查网络或代理设置后重试。" followed by the raw error, and no dialog opens
 
 ### Requirement: Only newer stable releases count as updates
 The update source SHALL be the latest published, non-prerelease GitHub Release of `laplacesc/rdp-tunnel`. A release SHALL be an update only when its tag, without the leading `v`, is a strictly greater semantic version than the running version. Drafts, prereleases and equal or older versions SHALL NOT be offered.

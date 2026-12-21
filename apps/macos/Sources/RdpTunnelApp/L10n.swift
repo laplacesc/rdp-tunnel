@@ -48,7 +48,8 @@ struct L10n: Sendable {
     let updateDownloadAndUpdate: String
     let updateDownloading: @Sendable (_ done: String, _ total: String) -> String
     let updateInstalling: String
-    let updateNetwork: @Sendable (String) -> String
+    let updateNetwork: String
+    let updateNetworkHint: String
     let updateRateLimited: String
     let updateAssetMissing: String
     let updateChecksum: String
@@ -197,7 +198,8 @@ struct L10n: Sendable {
         updateDownloadAndUpdate: "Download and Update",
         updateDownloading: { "Downloading… \($0) / \($1)" },
         updateInstalling: "Installing…",
-        updateNetwork: { "Network error: \($0)" },
+        updateNetwork: "Can't reach GitHub",
+        updateNetworkHint: "Check your network or proxy settings, then try again.",
         updateRateLimited: "Too many requests, try again later",
         updateAssetMissing: "This release has no package for this platform",
         updateChecksum: "Checksum mismatch, update not installed",
@@ -336,7 +338,8 @@ struct L10n: Sendable {
         updateDownloadAndUpdate: "下载并更新",
         updateDownloading: { "正在下载… \($0) / \($1)" },
         updateInstalling: "正在安装…",
-        updateNetwork: { "网络错误：\($0)" },
+        updateNetwork: "无法连接 GitHub",
+        updateNetworkHint: "请检查网络或代理设置后重试。",
         updateRateLimited: "请求过于频繁，请稍后再试",
         updateAssetMissing: "此版本没有适用于本平台的安装包",
         updateChecksum: "校验失败，未安装更新",

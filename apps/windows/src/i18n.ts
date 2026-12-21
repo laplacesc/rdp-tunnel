@@ -102,7 +102,8 @@ export interface Messages {
     downloadAndUpdate: string;
     downloading: (done: string, total: string) => string;
     installing: string;
-    network: (detail: string) => string;
+    network: string;
+    networkHint: string;
     rateLimited: string;
     assetMissing: string;
     checksum: string;
@@ -203,7 +204,8 @@ export const messages: Record<Lang, Messages> = {
       downloadAndUpdate: "Download and Update",
       downloading: (done, total) => `Downloading… ${done} / ${total}`,
       installing: "Installing…",
-      network: (detail) => `Network error: ${detail}`,
+      network: "Can't reach GitHub",
+      networkHint: "Check your network or proxy settings, then try again.",
       rateLimited: "Too many requests, try again later",
       assetMissing: "This release has no package for this platform",
       checksum: "Checksum mismatch, update not installed",
@@ -302,7 +304,8 @@ export const messages: Record<Lang, Messages> = {
       downloadAndUpdate: "下载并更新",
       downloading: (done, total) => `正在下载… ${done} / ${total}`,
       installing: "正在安装…",
-      network: (detail) => `网络错误：${detail}`,
+      network: "无法连接 GitHub",
+      networkHint: "请检查网络或代理设置后重试。",
       rateLimited: "请求过于频繁，请稍后再试",
       assetMissing: "此版本没有适用于本平台的安装包",
       checksum: "校验失败，未安装更新",

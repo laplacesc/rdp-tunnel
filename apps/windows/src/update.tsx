@@ -26,7 +26,7 @@ function errorText(e: unknown, t: Messages): string {
   const err = e as UpdateError;
   switch (err?.kind) {
     case "network":
-      return t.update.network(err.detail);
+      return t.update.network;
     case "rate_limited":
       return t.update.rateLimited;
     case "asset_missing":
@@ -42,10 +42,16 @@ function errorText(e: unknown, t: Messages): string {
   }
 }
 
-type ButtonState = "idle" | "checking" | "upToDate" | { failed: string };
+/** Tooltip for network failures: what to check, then the raw error for diagnosis. */
+function errorDetail(e: unknown, t: Messages): string | undefined {
+  const err = e as UpdateError;
+  return err?.kind === "network" ? `${t.update.networkHint}\n${err.detail}` : undefined;
+}
+
+type ButtonState = "idle" | "checking" | "upToDate" | { failed: string; detail?: string };
 
 type DialogState =
-  | { phase: "prompt"; error?: string; manualLink?: boolean }
+  | { phase: "prompt"; error?: string; detail?: string; manualLink?: boolean }
   | { phase: "downloading"; downloaded: number; total: number }
   | { phase: "installing" };
 
@@ -95,7 +101,7 @@ export function useUpdater(t: Messages): Updater {
         flash("upToDate", 3000);
       }
     } catch (e) {
-      flash({ failed: errorText(e, t) }, 5000);
+      flash({ failed: errorText(e, t), detail: errorDetail(e, t) }, 5000);
     }
   };
 
@@ -114,7 +120,12 @@ export function useUpdater(t: Messages): Updater {
       setDialog(
         err?.kind === "cancelled"
           ? { phase: "prompt" }
-          : { phase: "prompt", error: errorText(e, t), manualLink: err?.kind === "not_writable" }
+          : {
+              phase: "prompt",
+              error: errorText(e, t),
+              detail: errorDetail(e, t),
+              manualLink: err?.kind === "not_writable",
+            }
       );
     } finally {
       unlisten();
@@ -151,7 +162,11 @@ export function VersionButton(props: { u: Updater; t: Messages }) {
     <button
       type="button"
       className="version-button mono"
-      title={typeof button === "object" ? t.update.checkFailed(button.failed) : t.update.check}
+      title={
+        typeof button === "object"
+          ? [t.update.checkFailed(button.failed), button.detail].filter(Boolean).join("\n")
+          : t.update.check
+      }
       aria-label={`${t.update.check} (v${u.version})${available ? ` · ${t.update.newVersion(available.version)}` : ""}`}
       aria-busy={button === "checking"}
       onClick={() => void u.check()}
@@ -191,7 +206,7 @@ export function UpdateDialog(props: {
         </a>
         {connectedHosts > 0 && <div className="update-caution caption">⚠ {t.update.disconnects(connectedHosts)}</div>}
         {dialog.phase === "prompt" && dialog.error && (
-          <div className="update-error caption" role="alert">
+          <div className="update-error caption" role="alert" title={dialog.detail}>
             {dialog.error}
             {dialog.manualLink && (
               <>

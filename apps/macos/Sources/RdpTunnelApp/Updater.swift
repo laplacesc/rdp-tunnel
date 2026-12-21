@@ -20,11 +20,12 @@ final class UpdateProgressBridge: UpdateProgressObserver, @unchecked Sendable {
 final class Updater: ObservableObject {
     enum ButtonState: Equatable {
         case idle, checking, upToDate
-        case failed(String)
+        /// `detail` is the raw network error, shown only in the tooltip.
+        case failed(String, detail: String?)
     }
 
     enum DialogState: Equatable {
-        case prompt(error: String? = nil, manualLink: Bool = false)
+        case prompt(error: String? = nil, detail: String? = nil, manualLink: Bool = false)
         case downloading(done: UInt64, total: UInt64)
         case installing
     }
@@ -79,7 +80,7 @@ final class Updater: ObservableObject {
                     flash(.upToDate, seconds: 3)
                 }
             } catch {
-                flash(.failed(Self.message(error, t)), seconds: 5)
+                flash(.failed(Self.message(error, t), detail: Self.detail(error, t)), seconds: 5)
             }
         }
     }
@@ -129,7 +130,7 @@ final class Updater: ObservableObject {
                 if case FfiUpdateError.NotWritable = error {
                     dialog = .prompt(error: t.updateNotWritable, manualLink: true)
                 } else {
-                    dialog = .prompt(error: Self.message(error, t), manualLink: false)
+                    dialog = .prompt(error: Self.message(error, t), detail: Self.detail(error, t))
                 }
             }
         }
@@ -205,7 +206,7 @@ final class Updater: ObservableObject {
 
     static func message(_ error: Error, _ t: L10n) -> String {
         switch error as? FfiUpdateError {
-        case .Network(let detail): t.updateNetwork(detail)
+        case .Network: t.updateNetwork
         case .RateLimited: t.updateRateLimited
         case .AssetMissing: t.updateAssetMissing
         case .Checksum: t.updateChecksum
@@ -213,6 +214,12 @@ final class Updater: ObservableObject {
         case .Io(let detail): detail
         case .Cancelled, nil: error.localizedDescription
         }
+    }
+
+    /// Tooltip for network failures: what to check, then the raw error for diagnosis.
+    static func detail(_ error: Error, _ t: L10n) -> String? {
+        guard case .Network(let raw) = error as? FfiUpdateError else { return nil }
+        return "\(t.updateNetworkHint)\n\(raw)"
     }
 
     private static let demoRelease = FfiReleaseInfo(

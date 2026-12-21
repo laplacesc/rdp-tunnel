@@ -13,6 +13,7 @@ use std::time::Duration;
 const LATEST_URL: &str = "https://api.github.com/repos/laplacesc/rdp-tunnel/releases/latest";
 const SUMS_NAME: &str = "SHA256SUMS.txt";
 const PROGRESS_STEP: u64 = 256 * 1024;
+const RETRY_DELAY: Duration = Duration::from_millis(if cfg!(test) { 0 } else { 1500 });
 
 /// Release asset this build installs from; `None` on platforms without a self-updating controller.
 pub const PLATFORM_ASSET: Option<&str> = if cfg!(target_os = "macos") {
@@ -158,6 +159,18 @@ fn get(agent: &ureq::Agent, url: &str) -> Result<ureq::http::Response<ureq::Body
     }
 }
 
+/// Retries a network failure once after a short pause: VPN/proxy tunnels often drop the first
+/// connection while they reconnect. Other errors are final.
+fn retry_network<T>(mut f: impl FnMut() -> Result<T, UpdateError>) -> Result<T, UpdateError> {
+    match f() {
+        Err(UpdateError::Network(_)) => {
+            std::thread::sleep(RETRY_DELAY);
+            f()
+        }
+        r => r,
+    }
+}
+
 fn latest_url() -> String {
     // Debug builds only: end-to-end tests point this at a local fixture release.
     #[cfg(debug_assertions)]
@@ -170,10 +183,13 @@ fn latest_url() -> String {
 /// Blocking. `Ok(None)` = running the latest stable version.
 pub fn check_latest() -> Result<Option<ReleaseInfo>, UpdateError> {
     let asset = PLATFORM_ASSET.ok_or_else(|| UpdateError::AssetMissing("platform build".into()))?;
-    let json = get(&agent(Some(Duration::from_secs(15))), &latest_url())?
-        .body_mut()
-        .read_to_string()
-        .map_err(|e| UpdateError::Network(e.to_string()))?;
+    let agent = agent(Some(Duration::from_secs(15)));
+    let json = retry_network(|| {
+        get(&agent, &latest_url())?
+            .body_mut()
+            .read_to_string()
+            .map_err(|e| UpdateError::Network(e.to_string()))
+    })?;
     parse_release(&json, current_version(), asset)
 }
 
@@ -199,13 +215,15 @@ pub fn download(
     cancel: &AtomicBool,
 ) -> Result<PathBuf, UpdateError> {
     let agent = agent(None);
-    let sums = get(&agent, &info.sums_url)?
-        .body_mut()
-        .read_to_string()
-        .map_err(|e| UpdateError::Network(e.to_string()))?;
+    let sums = retry_network(|| {
+        get(&agent, &info.sums_url)?
+            .body_mut()
+            .read_to_string()
+            .map_err(|e| UpdateError::Network(e.to_string()))
+    })?;
     let expected = expected_sha256(&sums, &info.asset_name)
         .ok_or_else(|| UpdateError::AssetMissing(info.asset_name.clone()))?;
-    let resp = get(&agent, &info.asset_url)?;
+    let resp = retry_network(|| get(&agent, &info.asset_url))?;
     let dir = staging_dir(&info.version);
     let result = (|| {
         let _ = fs::remove_dir_all(&dir);
@@ -319,6 +337,30 @@ mod tests {
         assert_eq!(expected_sha256(&sums, "rdp-tunnel-windows.exe"), Some("b".repeat(64)));
         assert_eq!(expected_sha256(&format!("{h} *x.zip"), "x.zip"), Some(h));
         assert_eq!(expected_sha256(&sums, "rdp-tunnel-windows"), None);
+    }
+
+    #[test]
+    fn network_errors_retry_once_others_do_not() {
+        let mut calls = 0;
+        let r = retry_network(|| {
+            calls += 1;
+            if calls == 1 { Err(UpdateError::Network("eof".into())) } else { Ok(7) }
+        });
+        assert_eq!((r, calls), (Ok(7), 2));
+
+        let mut calls = 0;
+        let r: Result<(), _> = retry_network(|| {
+            calls += 1;
+            Err(UpdateError::Network("eof".into()))
+        });
+        assert_eq!((r, calls), (Err(UpdateError::Network("eof".into())), 2));
+
+        let mut calls = 0;
+        let r: Result<(), _> = retry_network(|| {
+            calls += 1;
+            Err(UpdateError::RateLimited)
+        });
+        assert_eq!((r, calls), (Err(UpdateError::RateLimited), 1));
     }
 
     fn tmp(tag: &str) -> PathBuf {
