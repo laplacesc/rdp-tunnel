@@ -7,7 +7,9 @@ use client_core::config::{
 use client_core::keyring::{FileCredentialStore, MemoryCredentialStore};
 use client_core::manager::TunnelManager;
 use client_core::state::HostState;
-use client_core::telemetry::{CoreEvent, HostTelemetry, LogEntry, LogLevel, RuleTelemetry};
+use client_core::telemetry::{
+    CoreEvent, HostTelemetry, LogEntry, LogLevel, LogoffStatus, RuleTelemetry,
+};
 use client_core::update::{ReleaseInfo, UpdateError};
 use std::path::PathBuf;
 use std::sync::Arc;
@@ -354,6 +356,29 @@ impl From<RuleTelemetry> for FfiRuleTelemetry {
     }
 }
 
+#[derive(Debug, Clone, uniffi::Enum)]
+pub enum FfiLogoffStatus {
+    Unknown,
+    Unsupported,
+    Available,
+    Pending,
+    Failed { reason: String },
+    TimedOut,
+}
+
+impl From<LogoffStatus> for FfiLogoffStatus {
+    fn from(s: LogoffStatus) -> Self {
+        match s {
+            LogoffStatus::Unknown => Self::Unknown,
+            LogoffStatus::Unsupported => Self::Unsupported,
+            LogoffStatus::Available => Self::Available,
+            LogoffStatus::Pending => Self::Pending,
+            LogoffStatus::Failed { reason } => Self::Failed { reason },
+            LogoffStatus::TimedOut => Self::TimedOut,
+        }
+    }
+}
+
 #[derive(Debug, Clone, uniffi::Record)]
 pub struct FfiHostTelemetry {
     pub host_id: String,
@@ -363,6 +388,7 @@ pub struct FfiHostTelemetry {
     pub total_bytes_rx: u64,
     pub rtt_ms: Option<u32>,
     pub remote_generation: Option<u64>,
+    pub logoff: FfiLogoffStatus,
     pub rules: Vec<FfiRuleTelemetry>,
 }
 
@@ -376,6 +402,7 @@ impl From<HostTelemetry> for FfiHostTelemetry {
             total_bytes_rx: t.total_bytes_rx,
             rtt_ms: t.rtt_ms,
             remote_generation: t.remote_generation,
+            logoff: t.logoff.into(),
             rules: t.rules.into_values().map(Into::into).collect(),
         }
     }
@@ -661,6 +688,10 @@ impl RdpTunnelController {
     pub fn disconnect_host(&self, host_id: String) {
         let _guard = self.rt.enter();
         self.manager.disconnect_host(&host_id);
+    }
+
+    pub fn logoff_host(&self, host_id: String) -> Result<(), FfiError> {
+        self.manager.logoff_host(&host_id).map_err(Into::into)
     }
 
     pub fn disconnect_all(&self) {

@@ -12,6 +12,7 @@
     "windows": [
       {
         "label": "main",
+        "visible": false,
         "title": "RDP Tunnel Desktop",
         "width": 1060,
         "height": 680,

@@ -7,8 +7,10 @@ use crate::config::{AppConfig, ConfigError, ForwardRule, HostProfile, UiLanguage
 use crate::keyring::{CredentialError, CredentialStore, FileCredentialStore};
 use crate::proxy::{EngineControl, EngineTelemetrySnapshot};
 use crate::rdp::{RdpSessionParams, run_rdp_session};
-use crate::state::{BackoffPolicy, HostState, ReconnectAction, decide_reconnect_action};
-use crate::telemetry::{CoreEvent, DEFAULT_LOG_CAPACITY, HostTelemetry, LogEntry, LogLevel, TelemetryHub};
+use crate::state::{BackoffPolicy, DisconnectReason, HostState, ReconnectAction, decide_reconnect_action};
+use crate::telemetry::{
+    CoreEvent, DEFAULT_LOG_CAPACITY, HostTelemetry, LogEntry, LogLevel, LogoffStatus, TelemetryHub,
+};
 
 struct HostRuntime {
     stop_tx: watch::Sender<bool>,
@@ -333,7 +335,14 @@ impl TunnelManager {
 
                 forwarder.abort();
                 conn_watcher.abort();
-                *engine_control_task.lock().unwrap() = None;
+                let logoff_intent = engine_control_task
+                    .lock()
+                    .unwrap()
+                    .take()
+                    .map(|ctrl| ctrl.logoff_intent())
+                    .unwrap_or_default();
+                let signed_out = logoff_intent.explains(&reason);
+                let reason = if signed_out { DisconnectReason::UserStopped } else { reason };
 
                 if mgr
                     .host_telemetry
@@ -349,8 +358,12 @@ impl TunnelManager {
                 let action = decide_reconnect_action(&reason, &current_profile.yield_policy, &mut backoff);
                 match action {
                     ReconnectAction::StayIdle => {
-                        mgr.telemetry_hub
-                            .log(LogLevel::Info, Some(&id), "disconnected by user");
+                        let msg = if signed_out {
+                            "remote session ended after a sign-out request"
+                        } else {
+                            "disconnected by user"
+                        };
+                        mgr.telemetry_hub.log(LogLevel::Info, Some(&id), msg);
                         mgr.update_host_state(&id, HostState::Idle);
                         break;
                     }
@@ -453,6 +466,29 @@ impl TunnelManager {
         self.update_host_state(host_id, HostState::Idle);
     }
 
+    /// Asks the agent to sign out the remote Windows session. The outcome arrives through telemetry.
+    pub fn logoff_host(&self, host_id: &str) -> Result<(), ConfigError> {
+        let available = self
+            .host_telemetry
+            .lock()
+            .unwrap()
+            .get(host_id)
+            .is_some_and(|t| t.state == HostState::Connected && t.logoff.can_request());
+        let ctrl = self
+            .runtimes
+            .lock()
+            .unwrap()
+            .get(host_id)
+            .and_then(|rt| rt.engine_control.lock().unwrap().clone());
+        let Some(ctrl) = ctrl.filter(|_| available) else {
+            return Err(ConfigError::LogoffUnavailable);
+        };
+        self.telemetry_hub
+            .log(LogLevel::Info, Some(host_id), "signing out the remote session");
+        ctrl.request_logoff();
+        Ok(())
+    }
+
     pub fn disconnect_all(&self) {
         let ids: Vec<String> = self.runtimes.lock().unwrap().keys().cloned().collect();
         for id in ids {
@@ -471,6 +507,7 @@ impl TunnelManager {
                 entry.active_streams = 0;
                 entry.rtt_ms = None;
                 entry.remote_generation = None;
+                entry.logoff = LogoffStatus::Unknown;
             }
         }
         self.telemetry_hub.emit(CoreEvent::HostStateChanged {
@@ -480,6 +517,7 @@ impl TunnelManager {
     }
 
     fn apply_engine_telemetry(&self, host_id: &str, snap: EngineTelemetrySnapshot) {
+        let mut logoff_problem = None;
         let updated = {
             let mut map = self.host_telemetry.lock().unwrap();
             let entry = map
@@ -490,9 +528,22 @@ impl TunnelManager {
             entry.total_bytes_rx = snap.total_bytes_rx;
             entry.rtt_ms = snap.rtt_ms;
             entry.remote_generation = snap.remote_generation;
+            if entry.logoff != snap.logoff {
+                logoff_problem = match &snap.logoff {
+                    LogoffStatus::Failed { reason } => Some(format!("Windows refused the sign-out: {reason}")),
+                    LogoffStatus::TimedOut => {
+                        Some("sign-out did not finish: the session is still connected".to_string())
+                    }
+                    _ => None,
+                };
+                entry.logoff = snap.logoff;
+            }
             entry.rules = snap.rules;
             entry.clone()
         };
+        if let Some(msg) = logoff_problem {
+            self.telemetry_hub.log(LogLevel::Warn, Some(host_id), msg);
+        }
         self.telemetry_hub
             .emit(CoreEvent::TelemetryUpdated { telemetry: updated });
     }

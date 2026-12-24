@@ -27,12 +27,17 @@ struct L10n: Sendable {
     let delete: String
     let dismiss: String
 
-    // UI preferences
+    // Settings
+    let settings: String
+    let general: String
+    let appearanceAndLanguage: String
     let language: String
     let appearance: String
     let followSystem: String
     let light: String
     let dark: String
+    let keepDockIcon: String
+    let keepDockIconHint: String
 
     // App update
     let updateCheck: String
@@ -73,6 +78,14 @@ struct L10n: Sendable {
     let certPromptMessage: @Sendable (_ endpoint: String, _ sha256: String, _ detail: String) -> String
     let deleteHostTitle: String
     let deleteHostMessage: @Sendable (_ name: String, _ address: String) -> String
+    let logoff: String
+    let logoffPending: String
+    let logoffUnsupported: String
+    let logoffTitle: String
+    let logoffMessage: @Sendable (_ name: String) -> String
+    let logoffConfirm: String
+    let logoffFailedTitle: String
+    let logoffTimedOut: String
     let deleteRuleTitle: String
     let deleteRuleMessage: @Sendable (_ name: String, _ address: String) -> String
     let hosts: String
@@ -180,11 +193,16 @@ struct L10n: Sendable {
         edit: "Edit",
         delete: "Delete",
         dismiss: "Dismiss",
+        settings: "Settings",
+        general: "General",
+        appearanceAndLanguage: "Appearance & Language",
         language: "Language",
         appearance: "Appearance",
         followSystem: "Follow System",
         light: "Light",
         dark: "Dark",
+        keepDockIcon: "Keep in Dock When Closed",
+        keepDockIconHint: "When off, the Dock icon shows only while a window is open.",
         updateCheck: "Check for Updates",
         updateChecking: "Checking…",
         updateUpToDate: "Up to date",
@@ -223,6 +241,16 @@ struct L10n: Sendable {
         deleteHostMessage: {
             "Delete \"\($0)\" (\($1)) and all its forwarding rules? Active connections for this host will be disconnected."
         },
+        logoff: "Sign Out",
+        logoffPending: "Signing Out…",
+        logoffUnsupported: "Update the Windows agent on this host to use sign-out.",
+        logoffTitle: "Sign Out of Windows?",
+        logoffMessage: {
+            "This signs out the remote Windows session on \"\($0)\". All programs in it are closed and unsaved work is lost.\n\nThe tunnel then stays disconnected. After the next sign-in it works only if the agent is set to start with Windows."
+        },
+        logoffConfirm: "Sign Out",
+        logoffFailedTitle: "Sign-Out Failed",
+        logoffTimedOut: "The remote session is still connected 30 seconds after the request. You can try again.",
         deleteRuleTitle: "Delete Forwarding Rule?",
         deleteRuleMessage: { "Remove rule \"\($0)\" on \($1)?" },
         hosts: "Hosts",
@@ -320,11 +348,16 @@ struct L10n: Sendable {
         edit: "编辑",
         delete: "删除",
         dismiss: "关闭",
+        settings: "设置",
+        general: "通用",
+        appearanceAndLanguage: "外观与语言",
         language: "语言",
         appearance: "外观",
         followSystem: "跟随系统",
         light: "浅色",
         dark: "深色",
+        keepDockIcon: "关窗后保留程序坞图标",
+        keepDockIconHint: "关闭后，程序坞图标只在窗口打开时显示。",
         updateCheck: "检查更新",
         updateChecking: "正在检查…",
         updateUpToDate: "已是最新版本",
@@ -359,6 +392,16 @@ struct L10n: Sendable {
         certPromptMessage: { "端点：\($0)\nSHA-256：\($1)\n\($2)" },
         deleteHostTitle: "删除主机？",
         deleteHostMessage: { "删除“\($0)”（\($1)）及其全部转发规则？该主机的活动连接将被断开。" },
+        logoff: "注销",
+        logoffPending: "正在注销…",
+        logoffUnsupported: "需要先更新这台主机上的 Windows Agent，才能使用注销。",
+        logoffTitle: "注销 Windows？",
+        logoffMessage: {
+            "将注销“\($0)”上的远程 Windows 会话。其中的程序会全部关闭，未保存的内容会丢失。\n\n注销后隧道保持断开。下次登录后，只有 Agent 已设为开机自启，隧道才能使用。"
+        },
+        logoffConfirm: "注销",
+        logoffFailedTitle: "注销失败",
+        logoffTimedOut: "发出请求 30 秒后，远程会话仍未断开。可以重试。",
         deleteRuleTitle: "删除转发规则？",
         deleteRuleMessage: { "删除位于 \($1) 的规则“\($0)”？" },
         hosts: "主机",
@@ -445,82 +488,5 @@ extension EnvironmentValues {
     var t: L10n {
         get { self[L10nKey.self] }
         set { self[L10nKey.self] = newValue }
-    }
-}
-
-/// Console sidebar footer controls (Stitch screen 80af3378…): icon segmented Appearance switch + globe Language menu.
-struct UiPrefsPickers: View {
-    @EnvironmentObject var store: TunnelStore
-    @Environment(\.t) private var t
-
-    var body: some View {
-        HStack(spacing: 8) {
-            HStack(spacing: 2) {
-                themeSegment(.system, icon: "circle.lefthalf.filled", name: t.followSystem)
-                themeSegment(.light, icon: "sun.max", name: t.light)
-                themeSegment(.dark, icon: "moon", name: t.dark)
-            }
-            .padding(2)
-            .background(DesignTokens.controlTrack, in: RoundedRectangle(cornerRadius: 6))
-            .animation(.easeOut(duration: 0.2), value: store.themePref)
-
-            Spacer(minLength: 0)
-
-            Menu {
-                Picker(t.language, selection: Binding(
-                    get: { store.languagePref },
-                    set: { store.setUiPrefs(language: $0) }
-                )) {
-                    ForEach(languages, id: \.0) { Text($0.1).tag($0.0) }
-                }
-                .pickerStyle(.inline)
-                .labelsHidden()
-            } label: {
-                Label(languageName(store.languagePref), systemImage: "globe")
-                    .font(.system(size: 12, weight: .medium))
-                    .padding(.horizontal, 6)
-                    .frame(height: 26)
-                    .contentShape(Rectangle())
-            }
-            // .borderlessButton draws the label via AppKit and drops the font/foreground below.
-            .menuStyle(.button)
-            .buttonStyle(.plain)
-            .menuIndicator(.hidden)
-            .fixedSize()
-            .foregroundStyle(DesignTokens.textSecondary)
-            .help("\(t.language): \(languageName(store.languagePref))")
-            .accessibilityLabel(t.language)
-            .accessibilityValue(languageName(store.languagePref))
-        }
-    }
-
-    private var languages: [(FfiUiLanguage, String)] {
-        [(.system, t.followSystem), (.zhHans, "简体中文"), (.en, "English")]
-    }
-
-    private func languageName(_ lang: FfiUiLanguage) -> String {
-        languages.first { $0.0 == lang }?.1 ?? t.followSystem
-    }
-
-    private func themeSegment(_ theme: FfiUiTheme, icon: String, name: String) -> some View {
-        let selected = store.themePref == theme
-        return Button {
-            store.setUiPrefs(theme: theme)
-        } label: {
-            Image(systemName: icon)
-                .font(.system(size: 12, weight: .medium))
-                .frame(width: 28, height: 22)
-                .foregroundStyle(selected ? DesignTokens.textPrimary : DesignTokens.textTertiary)
-                .background {
-                    if selected {
-                        RoundedRectangle(cornerRadius: 4).fill(DesignTokens.controlSelected)
-                    }
-                }
-                .contentShape(Rectangle())
-        }
-        .buttonStyle(.plain)
-        .help("\(t.appearance): \(name)")
-        .accessibilityLabel("\(t.appearance): \(name)")
-        .accessibilityAddTraits(selected ? .isSelected : [])
     }
 }

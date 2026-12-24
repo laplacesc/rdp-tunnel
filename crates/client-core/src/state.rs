@@ -49,6 +49,30 @@ pub enum DisconnectReason {
     Other(String),
 }
 
+/// What the end of the RDP session means after the user asked to sign out.
+#[derive(Debug, Clone, Copy, Default, PartialEq, Eq)]
+pub enum LogoffIntent {
+    #[default]
+    None,
+    Pending,
+    TimedOut,
+}
+
+impl LogoffIntent {
+    /// True when `reason` is the outcome of the sign-out, so reconnecting would sign straight back in.
+    pub fn explains(self, reason: &DisconnectReason) -> bool {
+        match self {
+            Self::None => false,
+            Self::Pending => !matches!(
+                reason,
+                DisconnectReason::OtherConnection | DisconnectReason::UserStopped
+            ),
+            // Windows can finish an accepted sign-out late.
+            Self::TimedOut => *reason == DisconnectReason::AdminDisconnect,
+        }
+    }
+}
+
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub enum ReconnectAction {
     StayIdle,
@@ -242,6 +266,24 @@ mod tests {
                 auto_reclaim: Some(Duration::from_secs(60))
             }
         );
+    }
+
+    #[test]
+    fn logoff_intent_only_explains_the_end_of_the_signed_out_session() {
+        use DisconnectReason::*;
+        for (intent, reason, explained) in [
+            (LogoffIntent::Pending, AdminDisconnect, true),
+            (LogoffIntent::Pending, NetworkDrop, true),
+            (LogoffIntent::Pending, Other("closed".into()), true),
+            (LogoffIntent::Pending, OtherConnection, false),
+            (LogoffIntent::TimedOut, AdminDisconnect, true),
+            (LogoffIntent::TimedOut, NetworkDrop, false),
+            (LogoffIntent::TimedOut, OtherConnection, false),
+            (LogoffIntent::None, AdminDisconnect, false),
+            (LogoffIntent::None, NetworkDrop, false),
+        ] {
+            assert_eq!(intent.explains(&reason), explained, "{intent:?} {reason:?}");
+        }
     }
 
     #[test]

@@ -1,5 +1,6 @@
 #![cfg_attr(not(debug_assertions), windows_subsystem = "windows")]
 
+mod autostart;
 mod i18n;
 
 use client_core::config::{ForwardRule, HostProfile, default_config_path};
@@ -94,6 +95,16 @@ fn set_ui_prefs(
 }
 
 #[tauri::command]
+fn get_launch_at_login() -> bool {
+    autostart::is_enabled()
+}
+
+#[tauri::command]
+fn set_launch_at_login(enabled: bool) -> Result<(), String> {
+    autostart::set(enabled)
+}
+
+#[tauri::command]
 fn list_hosts(state: State<'_, AppState>) -> Vec<HostProfile> {
     state.manager.get_config().hosts
 }
@@ -154,6 +165,11 @@ async fn connect_host(state: State<'_, AppState>, host_id: String) -> Result<(),
 #[tauri::command]
 fn disconnect_host(state: State<'_, AppState>, host_id: String) {
     state.manager.disconnect_host(&host_id);
+}
+
+#[tauri::command]
+fn logoff_host(state: State<'_, AppState>, host_id: String) -> Result<(), String> {
+    state.manager.logoff_host(&host_id).map_err(|e| e.to_string())
 }
 
 #[tauri::command]
@@ -246,7 +262,12 @@ fn install_update(app: AppHandle, state: State<'_, AppState>, path: String) -> R
     let _ = std::fs::remove_file(&old);
     std::fs::rename(&exe, &old).map_err(|_| UpdateError::NotWritable)?;
     // copy, not rename: the download sits in %TEMP%, possibly on another volume.
-    if let Err(e) = std::fs::copy(&path, &exe).and_then(|_| std::process::Command::new(&exe).spawn()) {
+    let relaunched = std::fs::copy(&path, &exe).and_then(|_| {
+        // Otherwise the new version sees this one still running and exits.
+        tauri_plugin_single_instance::destroy(&app);
+        std::process::Command::new(&exe).spawn()
+    });
+    if let Err(e) = relaunched {
         let _ = std::fs::remove_file(&exe);
         let _ = std::fs::rename(&old, &exe);
         return Err(e.into());
@@ -280,6 +301,14 @@ fn spawn_update_checker(app: AppHandle) {
     });
 }
 
+fn show_main_window(app: &tauri::AppHandle) {
+    if let Some(win) = app.get_webview_window("main") {
+        let _ = win.unminimize();
+        let _ = win.show();
+        let _ = win.set_focus();
+    }
+}
+
 fn main() {
     tracing_subscriber::fmt()
         .with_env_filter(
@@ -294,6 +323,8 @@ fn main() {
     let manager_for_setup = manager.clone();
 
     tauri::Builder::default()
+        // Must be the first plugin: a second copy hands over to the running one and exits.
+        .plugin(tauri_plugin_single_instance::init(|app, _, _| show_main_window(app)))
         .manage(AppState { manager })
         .setup(move |app| {
             // Forward CoreEvent broadcast stream to the WebView frontend
@@ -310,6 +341,10 @@ fn main() {
             let prefs = ui_prefs(&manager_for_setup);
             if let Some(win) = app.get_webview_window("main") {
                 apply_theme(&win, prefs.theme);
+                // Created hidden (tauri.conf.json) so a login start never flashes the window.
+                if !std::env::args().any(|a| a == autostart::BACKGROUND_ARG) {
+                    let _ = win.show();
+                }
             }
 
             // Build native Windows system tray menu in the resolved UI language
@@ -324,12 +359,7 @@ fn main() {
             }
             tray_builder
                 .on_menu_event(move |app, event| match event.id.as_ref() {
-                    "show" => {
-                        if let Some(win) = app.get_webview_window("main") {
-                            let _ = win.show();
-                            let _ = win.set_focus();
-                        }
-                    }
+                    "show" => show_main_window(app),
                     "disconnect_all" => {
                         manager_for_menu.disconnect_all();
                     }
@@ -346,10 +376,7 @@ fn main() {
                         ..
                     } = event
                     {
-                        if let Some(win) = tray.app_handle().get_webview_window("main") {
-                            let _ = win.show();
-                            let _ = win.set_focus();
-                        }
+                        show_main_window(tray.app_handle());
                     }
                 })
                 .build(app)?;
@@ -371,12 +398,15 @@ fn main() {
             trust_certificate,
             connect_host,
             disconnect_host,
+            logoff_host,
             disconnect_all,
             telemetry_snapshot,
             recent_logs,
             export_logs,
             get_ui_prefs,
             set_ui_prefs,
+            get_launch_at_login,
+            set_launch_at_login,
             app_version,
             check_for_update,
             download_update,

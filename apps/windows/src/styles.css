@@ -46,8 +46,7 @@ h2 {
 }
 
 /* One focus ring for everything that is not a text input (inputs use the accent bottom border). */
-:is(.btn, .host-item, .segment, .switch, .log-panel > summary, .version-button):focus-visible,
-.lang-menu:focus-within {
+:is(.btn, .host-item, .settings-button, .setting-row select, .switch, .log-panel > summary, .version-button):focus-visible {
   outline: 2px solid var(--accent);
   outline-offset: 1px;
 }
@@ -138,28 +137,58 @@ h2 {
   font-size: var(--type-caption-size);
   color: var(--text-tertiary);
   display: flex;
-  flex-direction: column;
-  gap: var(--space-sm);
-}
-
-.pref-row {
-  display: flex;
   align-items: center;
   justify-content: space-between;
-  gap: var(--space-sm);
+  gap: var(--space-xs);
 }
 
-/* Version / check-for-updates button (bottom-left of the sidebar). */
+.settings-button {
+  flex: none;
+  display: inline-flex;
+  align-items: center;
+  gap: var(--space-sm);
+  min-height: 32px;
+  padding: 0 var(--space-sm);
+  margin-left: calc(-1 * var(--space-sm));
+  background: none;
+  border: 1px solid transparent;
+  border-radius: var(--radius-control);
+  color: var(--text-primary);
+  font-size: var(--type-body-size);
+  cursor: pointer;
+}
+
+.settings-button:hover {
+  background: var(--surface-hover);
+}
+
+.settings-button.selected {
+  background: var(--control-selected);
+  border-color: var(--stroke-control);
+}
+
+.icon {
+  flex: none;
+  width: 16px;
+  height: 16px;
+  fill: none;
+  stroke: currentColor;
+  stroke-width: 1.3;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+}
+
+/* Version / check-for-updates button (right end of the sidebar footer). */
 .version-button {
   position: relative;
-  align-self: flex-start;
+  min-width: 0;
   display: inline-flex;
   align-items: center;
   gap: var(--space-xs);
   max-width: 100%;
   min-height: 24px;
   padding: 2px var(--space-xs);
-  margin-left: calc(-1 * var(--space-xs));
+  margin-right: calc(-1 * var(--space-xs));
   background: none;
   border: none;
   border-radius: var(--radius-control);
@@ -182,11 +211,15 @@ h2 {
   color: var(--role-success);
 }
 
-.version-failed {
-  color: var(--role-danger);
+.version-failed,
+.version-new {
   overflow: hidden;
   text-overflow: ellipsis;
   white-space: nowrap;
+}
+
+.version-failed {
+  color: var(--role-danger);
 }
 
 .version-new {
@@ -233,77 +266,38 @@ h2 {
   }
 }
 
-.pref-row svg {
-  width: 14px;
-  height: 14px;
-  fill: none;
-  stroke: currentColor;
-  stroke-width: 1.3;
-  stroke-linecap: round;
-  stroke-linejoin: round;
-}
-
-/* Segmented control: track + selected segment. */
-.segmented {
-  display: inline-flex;
-  gap: 2px;
-  padding: 2px;
-  border-radius: var(--radius-control);
-  background: var(--control-track);
-}
-
-.segment {
-  display: grid;
-  place-items: center;
-  width: 28px;
-  height: 22px;
-  padding: 0;
-  border: 0;
-  border-radius: var(--radius-small);
-  background: transparent;
-  color: var(--text-tertiary);
-  cursor: pointer;
-}
-
-.segment:hover {
-  color: var(--text-primary);
-}
-
-.segment.selected {
-  background: var(--control-selected);
-  color: var(--text-primary);
-  box-shadow: 0 0 0 1px var(--stroke-control);
-}
-
 @media (forced-colors: active) {
-  .segment.selected {
+  .settings-button.selected {
     outline: 1px solid Highlight;
   }
 }
 
-.lang-menu {
-  position: relative;
-  display: inline-flex;
+.settings-group {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-sm);
+}
+
+.setting-row {
+  display: flex;
   align-items: center;
-  gap: 6px;
-  padding: 4px 8px;
+  gap: var(--space-lg);
+  min-height: 64px;
+  padding: var(--space-md) var(--space-lg);
+}
+
+.setting-row > :last-child {
+  margin-left: auto;
+}
+
+.setting-row select {
+  min-width: 140px;
+  height: 32px;
+  padding: 0 var(--space-sm);
+  border: 1px solid var(--stroke-control);
   border-radius: var(--radius-control);
-  font-size: var(--type-caption-size);
-  color: var(--text-secondary);
-  white-space: nowrap;
-  cursor: pointer;
-}
-
-.lang-menu:hover {
-  background: var(--surface-hover);
-}
-
-.lang-menu select {
-  position: absolute;
-  inset: 0;
-  width: 100%;
-  opacity: 0;
-  cursor: pointer;
+  background: var(--control-fill);
+  color: var(--text-primary);
 }
 
 .detail-pane {
@@ -357,7 +351,7 @@ h2 {
   white-space: nowrap;
 }
 
-.btn:hover {
+.btn:where(:not(:disabled)):hover {
   background: var(--control-fill-hover);
 }
 
@@ -413,6 +407,11 @@ h2 {
 
 .btn-danger-text:hover {
   background: var(--role-danger-bg);
+}
+
+.btn:disabled {
+  opacity: 0.5;
+  cursor: default;
 }
 
 /* Status badge: data-status supplies --status-fg/-bg/-border. */

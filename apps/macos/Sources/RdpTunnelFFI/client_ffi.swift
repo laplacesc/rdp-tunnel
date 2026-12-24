@@ -533,6 +533,8 @@ public protocol RdpTunnelControllerProtocol: AnyObject, Sendable {
     
     func listHosts()  -> [FfiHostProfile]
     
+    func logoffHost(hostId: String) throws 
+    
     func recentLogs(limit: UInt32, hostId: String?)  -> [FfiLogEntry]
     
     func registerObserver(observer: EventObserver) 
@@ -653,6 +655,13 @@ open func listHosts() -> [FfiHostProfile]  {
     uniffi_client_ffi_fn_method_rdptunnelcontroller_list_hosts(self.uniffiClonePointer(),$0
     )
 })
+}
+    
+open func logoffHost(hostId: String)throws   {try rustCallWithError(FfiConverterTypeFfiError_lift) {
+    uniffi_client_ffi_fn_method_rdptunnelcontroller_logoff_host(self.uniffiClonePointer(),
+        FfiConverterString.lower(hostId),$0
+    )
+}
 }
     
 open func recentLogs(limit: UInt32, hostId: String?) -> [FfiLogEntry]  {
@@ -1056,11 +1065,12 @@ public struct FfiHostTelemetry {
     public var totalBytesRx: UInt64
     public var rttMs: UInt32?
     public var remoteGeneration: UInt64?
+    public var logoff: FfiLogoffStatus
     public var rules: [FfiRuleTelemetry]
 
     // Default memberwise initializers are never public by default, so we
     // declare one manually.
-    public init(hostId: String, state: FfiHostState, activeStreams: UInt32, totalBytesTx: UInt64, totalBytesRx: UInt64, rttMs: UInt32?, remoteGeneration: UInt64?, rules: [FfiRuleTelemetry]) {
+    public init(hostId: String, state: FfiHostState, activeStreams: UInt32, totalBytesTx: UInt64, totalBytesRx: UInt64, rttMs: UInt32?, remoteGeneration: UInt64?, logoff: FfiLogoffStatus, rules: [FfiRuleTelemetry]) {
         self.hostId = hostId
         self.state = state
         self.activeStreams = activeStreams
@@ -1068,6 +1078,7 @@ public struct FfiHostTelemetry {
         self.totalBytesRx = totalBytesRx
         self.rttMs = rttMs
         self.remoteGeneration = remoteGeneration
+        self.logoff = logoff
         self.rules = rules
     }
 }
@@ -1100,6 +1111,9 @@ extension FfiHostTelemetry: Equatable, Hashable {
         if lhs.remoteGeneration != rhs.remoteGeneration {
             return false
         }
+        if lhs.logoff != rhs.logoff {
+            return false
+        }
         if lhs.rules != rhs.rules {
             return false
         }
@@ -1114,6 +1128,7 @@ extension FfiHostTelemetry: Equatable, Hashable {
         hasher.combine(totalBytesRx)
         hasher.combine(rttMs)
         hasher.combine(remoteGeneration)
+        hasher.combine(logoff)
         hasher.combine(rules)
     }
 }
@@ -1134,6 +1149,7 @@ public struct FfiConverterTypeFfiHostTelemetry: FfiConverterRustBuffer {
                 totalBytesRx: FfiConverterUInt64.read(from: &buf), 
                 rttMs: FfiConverterOptionUInt32.read(from: &buf), 
                 remoteGeneration: FfiConverterOptionUInt64.read(from: &buf), 
+                logoff: FfiConverterTypeFfiLogoffStatus.read(from: &buf), 
                 rules: FfiConverterSequenceTypeFfiRuleTelemetry.read(from: &buf)
         )
     }
@@ -1146,6 +1162,7 @@ public struct FfiConverterTypeFfiHostTelemetry: FfiConverterRustBuffer {
         FfiConverterUInt64.write(value.totalBytesRx, into: &buf)
         FfiConverterOptionUInt32.write(value.rttMs, into: &buf)
         FfiConverterOptionUInt64.write(value.remoteGeneration, into: &buf)
+        FfiConverterTypeFfiLogoffStatus.write(value.logoff, into: &buf)
         FfiConverterSequenceTypeFfiRuleTelemetry.write(value.rules, into: &buf)
     }
 }
@@ -1851,6 +1868,107 @@ public func FfiConverterTypeFfiLogLevel_lower(_ value: FfiLogLevel) -> RustBuffe
 
 
 extension FfiLogLevel: Equatable, Hashable {}
+
+
+
+
+
+
+// Note that we don't yet support `indirect` for enums.
+// See https://github.com/mozilla/uniffi-rs/issues/396 for further discussion.
+
+public enum FfiLogoffStatus {
+    
+    case unknown
+    case unsupported
+    case available
+    case pending
+    case failed(reason: String
+    )
+    case timedOut
+}
+
+
+#if compiler(>=6)
+extension FfiLogoffStatus: Sendable {}
+#endif
+
+#if swift(>=5.8)
+@_documentation(visibility: private)
+#endif
+public struct FfiConverterTypeFfiLogoffStatus: FfiConverterRustBuffer {
+    typealias SwiftType = FfiLogoffStatus
+
+    public static func read(from buf: inout (data: Data, offset: Data.Index)) throws -> FfiLogoffStatus {
+        let variant: Int32 = try readInt(&buf)
+        switch variant {
+        
+        case 1: return .unknown
+        
+        case 2: return .unsupported
+        
+        case 3: return .available
+        
+        case 4: return .pending
+        
+        case 5: return .failed(reason: try FfiConverterString.read(from: &buf)
+        )
+        
+        case 6: return .timedOut
+        
+        default: throw UniffiInternalError.unexpectedEnumCase
+        }
+    }
+
+    public static func write(_ value: FfiLogoffStatus, into buf: inout [UInt8]) {
+        switch value {
+        
+        
+        case .unknown:
+            writeInt(&buf, Int32(1))
+        
+        
+        case .unsupported:
+            writeInt(&buf, Int32(2))
+        
+        
+        case .available:
+            writeInt(&buf, Int32(3))
+        
+        
+        case .pending:
+            writeInt(&buf, Int32(4))
+        
+        
+        case let .failed(reason):
+            writeInt(&buf, Int32(5))
+            FfiConverterString.write(reason, into: &buf)
+            
+        
+        case .timedOut:
+            writeInt(&buf, Int32(6))
+        
+        }
+    }
+}
+
+
+#if swift(>=5.8)
+@_documentation(visibility: private)
+#endif
+public func FfiConverterTypeFfiLogoffStatus_lift(_ buf: RustBuffer) throws -> FfiLogoffStatus {
+    return try FfiConverterTypeFfiLogoffStatus.lift(buf)
+}
+
+#if swift(>=5.8)
+@_documentation(visibility: private)
+#endif
+public func FfiConverterTypeFfiLogoffStatus_lower(_ value: FfiLogoffStatus) -> RustBuffer {
+    return FfiConverterTypeFfiLogoffStatus.lower(value)
+}
+
+
+extension FfiLogoffStatus: Equatable, Hashable {}
 
 
 
@@ -2894,6 +3012,9 @@ private let initializationResult: InitializationResult = {
         return InitializationResult.apiChecksumMismatch
     }
     if (uniffi_client_ffi_checksum_method_rdptunnelcontroller_list_hosts() != 63703) {
+        return InitializationResult.apiChecksumMismatch
+    }
+    if (uniffi_client_ffi_checksum_method_rdptunnelcontroller_logoff_host() != 51283) {
         return InitializationResult.apiChecksumMismatch
     }
     if (uniffi_client_ffi_checksum_method_rdptunnelcontroller_recent_logs() != 4100) {

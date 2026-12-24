@@ -1,7 +1,7 @@
 import RdpTunnelFFI
 import SwiftUI
 
-/// Bottom-left of the console sidebar: shows the version; click checks for updates.
+/// Right end of the console sidebar footer: shows the version; click checks for updates.
 struct VersionButton: View {
     @ObservedObject var updater: Updater
     @Environment(\.t) private var t
@@ -18,7 +18,7 @@ struct VersionButton: View {
                     Image(systemName: "checkmark")
                     Text(t.updateUpToDate)
                 case .failed(let reason, _):
-                    Text(t.updateCheckFailed(reason)).lineLimit(1).truncationMode(.tail)
+                    Text(t.updateCheckFailed(reason))
                 case .idle:
                     if let info = updater.available {
                         Text(t.updateNewVersion(info.version))
@@ -28,6 +28,7 @@ struct VersionButton: View {
                 }
             }
             .font(.system(size: 11.5, design: .monospaced))
+            .lineLimit(1)
             .foregroundStyle(foreground)
             .padding(.horizontal, 6)
             .frame(minHeight: 24)
@@ -45,7 +46,7 @@ struct VersionButton: View {
             .contentShape(Rectangle())
         }
         .buttonStyle(.plain)
-        .padding(.leading, -6)
+        .padding(.trailing, -6)
         .onHover { hovering = $0 }
         .help(helpText)
         .accessibilityLabel("\(t.updateCheck) (v\(updater.version))" + (updater.available.map { " · " + t.updateNewVersion($0.version) } ?? ""))

@@ -50,6 +50,14 @@ export interface RuleTelemetry {
   last_error: string | null;
 }
 
+export type LogoffStatus =
+  | { status: "unknown" }
+  | { status: "unsupported" }
+  | { status: "available" }
+  | { status: "pending" }
+  | { status: "failed"; reason: string }
+  | { status: "timed_out" };
+
 export interface HostTelemetry {
   host_id: string;
   state: HostState;
@@ -58,6 +66,7 @@ export interface HostTelemetry {
   total_bytes_rx: number;
   rtt_ms: number | null;
   remote_generation: number | null;
+  logoff: LogoffStatus;
   rules: Record<string, RuleTelemetry>;
 }
 

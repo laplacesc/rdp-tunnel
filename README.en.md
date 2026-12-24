@@ -6,8 +6,8 @@
 Standalone cross-platform desktop application for headless TCP port forwarding and SOCKS5 proxying over an RDP Static Virtual Channel (`rdptun`) — **zero dependency on FreeRDP or system RDP clients**.
 
 Built on pure-Rust [IronRDP](https://github.com/Devolutions/IronRDP) (`ironrdp-connector`, `ironrdp-session`, `ironrdp-svc`, `ironrdp-tls`) with:
-- **macOS native desktop app** (`apps/macos`): SwiftUI `MenuBarExtra` popover + `NavigationSplitView` management console, calling `crates/client-core` directly via UniFFI (`crates/client-ffi`). The console sidebar footer has a single row with an icon **Appearance** segmented control (Follow System / Light / Dark) and a globe **Language** menu (Follow System / 简体中文 / English); changes apply instantly without disconnecting hosts.
-- **Windows desktop app** (`apps/windows`): Tauri 2 system-tray app + React management console, with the same **Appearance** segmented control and **Language** menu in the sidebar footer; the tray menu follows the selected language. The VC runtime is linked statically too, so no Visual C++ Redistributable is required.
+- **macOS native desktop app** (`apps/macos`): SwiftUI `MenuBarExtra` popover + `NavigationSplitView` management console, calling `crates/client-core` directly via UniFFI (`crates/client-ffi`). A separate **Settings** window (**Settings** in the sidebar footer or the menu-bar popover, or ⌘,) holds **Launch at Login**, **Keep in Dock When Closed**, **Appearance** (Follow System / Light / Dark) and **Language** (Follow System / 简体中文 / English); changes apply instantly without disconnecting hosts. The app stays in the menu bar, and clicking its Dock icon opens the console; turn off **Keep in Dock When Closed** to show the icon only while the console or the Settings window is open.
+- **Windows desktop app** (`apps/windows`): Tauri 2 system-tray app + React management console, with **Launch at Login**, **Appearance** and **Language** under **Settings** in the sidebar footer; the tray menu follows the selected language. A login start goes to the system tray without opening the window. The VC runtime is linked statically too, so no Visual C++ Redistributable is required.
 - **Windows target agent** (`crates/win-agent`): Standalone single-binary (`win-agent.exe`, no admin privileges required, VC runtime linked statically so `vcruntime140.dll` is not needed) using Win32 `WTSVirtualChannelOpenEx("rdptun")` with per-session singleton mutex, WTS session notifications, Win32 tray icon, `HKCU\...\Run` autostart, and hot-reloaded `agent.toml` egress allowlist policy.
 
 ## Screenshots
@@ -15,18 +15,18 @@ Built on pure-Rust [IronRDP](https://github.com/Devolutions/IronRDP) (`ironrdp-c
 <table>
   <tr>
     <td align="center" width="38%">
-      <img src="design/screenshots/macos-popover.png" alt="macOS Menu Bar Popover" /><br />
+      <img src="design/screenshots/macos-popover-en.png" alt="macOS Menu Bar Popover" /><br />
       <sub><b>Menu Bar Tray &amp; Popover</b></sub>
     </td>
     <td align="center" width="62%">
-      <img src="design/screenshots/macos-console.png" alt="macOS Management Console" /><br />
+      <img src="design/screenshots/macos-console-en.png" alt="macOS Management Console" /><br />
       <sub><b>macOS Management Console</b></sub>
     </td>
   </tr>
   <tr>
     <td align="center" colspan="2">
-      <img src="design/screenshots/windows-console.png" alt="Windows Management Console (dark)" width="49%" />
-      <img src="design/screenshots/windows-console-light.png" alt="Windows Management Console (light)" width="49%" /><br />
+      <img src="design/screenshots/windows-console-en.png" alt="Windows Management Console (dark)" width="49%" />
+      <img src="design/screenshots/windows-console-light-en.png" alt="Windows Management Console (light)" width="49%" /><br />
       <sub><b>Windows Management Console (dark / light)</b></sub>
     </td>
   </tr>

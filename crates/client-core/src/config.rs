@@ -30,6 +30,8 @@ pub enum ConfigError {
     HostNotFound(String),
     #[error("credential store error: {0}")]
     Credential(String),
+    #[error("sign-out is not available: the host is not connected, its agent does not support it, or it is already in progress")]
+    LogoffUnavailable,
 }
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize, Default)]

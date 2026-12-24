@@ -1,8 +1,57 @@
 import AppKit
 import SwiftUI
 
+@MainActor
+final class AppDelegate: NSObject, NSApplicationDelegate {
+    static let keepDockIconKey = "keepDockIcon"
+    var openConsole: (() -> Void)?
+
+    private static var openWindows: Set<String> = []
+
+    static func windowChanged(_ id: String, open: Bool) {
+        if open {
+            openWindows.insert(id)
+        } else {
+            openWindows.remove(id)
+        }
+        updateDockIcon()
+    }
+
+    /// The Dock icon is always shown while a window is open; the setting applies once all are closed.
+    private static func updateDockIcon() {
+        let keep = UserDefaults.standard.object(forKey: keepDockIconKey) as? Bool ?? true
+        NSApp.setActivationPolicy(!openWindows.isEmpty || keep ? .regular : .accessory)
+    }
+
+    // The bundle is LSUIElement, so a hidden Dock icon never flashes at launch.
+    func applicationDidFinishLaunching(_ notification: Notification) {
+        Self.updateDockIcon()
+    }
+
+    /// Dock icon clicked, or the running app launched again from Finder or Spotlight.
+    func applicationShouldHandleReopen(_ sender: NSApplication, hasVisibleWindows: Bool) -> Bool {
+        openConsole?()
+        return false
+    }
+
+    func applicationShouldTerminateAfterLastWindowClosed(_ sender: NSApplication) -> Bool {
+        false
+    }
+}
+
+extension OpenWindowAction {
+    /// Opens the window, or raises it if already open, in front of other applications.
+    @MainActor
+    func inFront(_ id: String) {
+        self(id: id)
+        NSApp.activate(ignoringOtherApps: true)
+    }
+}
+
 @main
 struct RdpTunnelDesktopApp: App {
+    @NSApplicationDelegateAdaptor private var appDelegate: AppDelegate
+    @Environment(\.openWindow) private var openWindow
     // TunnelStore.init applies the saved appearance before any scene renders.
     @StateObject private var store = TunnelStore()
 
@@ -14,17 +63,39 @@ struct RdpTunnelDesktopApp: App {
         } label: {
             Image(nsImage: TrayIconRenderer.image(for: store.trayIconState))
                 .accessibilityLabel("RDP Tunnel")
+                .onAppear {
+                    appDelegate.openConsole = { openWindow.inFront("console") }
+                }
         }
         .menuBarExtraStyle(.window)
 
         Window(store.t.consoleTitle, id: "console") {
             ConsoleView()
+                .onAppear { AppDelegate.windowChanged("console", open: true) }
+                .onDisappear { AppDelegate.windowChanged("console", open: false) }
                 .environmentObject(store)
                 .environmentObject(store.updater)
                 .environment(\.t, store.t)
         }
         .defaultSize(width: 1040, height: 680)
         .windowStyle(.titleBar)
+        .commands {
+            CommandGroup(replacing: .appSettings) {
+                Button(store.t.settings) { openWindow.inFront("settings") }
+                    .keyboardShortcut(",")
+            }
+        }
+
+        // Not the `Settings` scene: opening that from a MenuBarExtra without a Dock icon is unreliable.
+        Window(store.t.settings, id: "settings") {
+            SettingsView()
+                .onAppear { AppDelegate.windowChanged("settings", open: true) }
+                .onDisappear { AppDelegate.windowChanged("settings", open: false) }
+                .environmentObject(store)
+                .environment(\.t, store.t)
+        }
+        .windowResizability(.contentSize)
+        .defaultPosition(.center)
     }
 }
 

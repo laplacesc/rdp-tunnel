@@ -29,6 +29,9 @@ ironrdp-tls.workspace = true
 ironrdp-core.workspace = true
 ironrdp-graphics.workspace = true
 
+[dev-dependencies]
+tokio = { workspace = true, features = ["test-util"] }
+
 [[bin]]
 name = "rdptun-cli"
 path = "src/bin/rdptun_cli.rs"

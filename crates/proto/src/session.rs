@@ -1,4 +1,5 @@
 use crate::frame::{
+    CAP_LOGOFF,
     DEFAULT_INITIAL_WINDOW, DEFAULT_MAX_DATA_CHUNK, Frame, FrameDecoder, OpenErrorCode, ProtoError,
     TargetAddr,
 };
@@ -67,6 +68,10 @@ pub enum SessionEvent {
     StreamFin { stream_id: u32 },
     /// Stream was abruptly reset or torn down (e.g. peer restart or RST frame).
     StreamReset { stream_id: u32, code: u8 },
+    /// Peer asked to sign out the Windows session (Agent side).
+    LogoffRequested,
+    /// Peer answered a sign-out request (Controller side).
+    LogoffResult { result: Result<(), String> },
     /// Heartbeat timed out or framing error invalidated the channel; transport must recover.
     SessionUnhealthy { reason: String },
 }
@@ -112,6 +117,7 @@ pub struct TunnelSession {
     state: SessionState,
     local_generation: u64,
     peer_generation: Option<u64>,
+    peer_capabilities: u32,
     peer_initial_window: u32,
     next_stream_id: u32,
     decoder: FrameDecoder,
@@ -130,6 +136,7 @@ impl TunnelSession {
             state: SessionState::Handshaking,
             local_generation,
             peer_generation: None,
+            peer_capabilities: 0,
             peer_initial_window: DEFAULT_INITIAL_WINDOW,
             next_stream_id: 1,
             decoder: FrameDecoder::new(),
@@ -153,6 +160,34 @@ impl TunnelSession {
         self.peer_generation
     }
 
+    fn local_capabilities(&self) -> u32 {
+        match self.role {
+            Role::Agent => CAP_LOGOFF,
+            Role::Controller => 0,
+        }
+    }
+
+    pub fn peer_supports_logoff(&self) -> bool {
+        self.peer_capabilities & CAP_LOGOFF != 0
+    }
+
+    /// Queues a sign-out request (Controller side).
+    pub fn request_logoff(&mut self) -> Result<(), &'static str> {
+        if self.state != SessionState::Ready {
+            return Err("tunnel session is not ready");
+        }
+        if !self.peer_supports_logoff() {
+            return Err("agent does not support sign-out");
+        }
+        self.outbound.push_back(Frame::Logoff);
+        Ok(())
+    }
+
+    /// Answers a sign-out request (Agent side).
+    pub fn reply_logoff(&mut self, result: Result<(), String>) {
+        self.outbound.push_back(Frame::LogoffResult { result });
+    }
+
     pub fn active_stream_count(&self) -> usize {
         self.streams.len()
     }
@@ -165,7 +200,7 @@ impl TunnelSession {
         self.outbound.push_back(Frame::Hello {
             generation_id: self.local_generation,
             initial_window: self.config.initial_window,
-            capabilities: 0,
+            capabilities: self.local_capabilities(),
         });
     }
 
@@ -177,6 +212,7 @@ impl TunnelSession {
         }
         self.local_generation = new_generation;
         self.peer_generation = None;
+        self.peer_capabilities = 0;
         self.decoder.reset();
         self.outbound.clear();
         self.next_stream_id = 1;
@@ -313,7 +349,7 @@ impl TunnelSession {
                 self.outbound.push_back(Frame::Hello {
                     generation_id: self.local_generation,
                     initial_window: self.config.initial_window,
-                    capabilities: 0,
+                    capabilities: self.local_capabilities(),
                 });
             }
             return events;
@@ -372,15 +408,17 @@ impl TunnelSession {
             Frame::Hello {
                 generation_id,
                 initial_window,
-                capabilities: _,
+                capabilities,
             } => {
+                self.peer_capabilities = capabilities;
                 self.handle_peer_hello(generation_id, initial_window, true, now, events);
             }
             Frame::HelloAck {
                 generation_id,
                 initial_window,
-                capabilities: _,
+                capabilities,
             } => {
+                self.peer_capabilities = capabilities;
                 self.handle_peer_hello(generation_id, initial_window, false, now, events);
             }
             Frame::Ping { nonce } => {
@@ -388,6 +426,16 @@ impl TunnelSession {
             }
             Frame::Pong { .. } => {
                 // `last_rx` already refreshed on byte receipt.
+            }
+            Frame::Logoff => {
+                if self.role == Role::Agent && self.state == SessionState::Ready {
+                    events.push(SessionEvent::LogoffRequested);
+                }
+            }
+            Frame::LogoffResult { result } => {
+                if self.role == Role::Controller {
+                    events.push(SessionEvent::LogoffResult { result });
+                }
             }
             Frame::Open {
                 stream_id,
@@ -489,7 +537,7 @@ impl TunnelSession {
             self.outbound.push_back(Frame::HelloAck {
                 generation_id: self.local_generation,
                 initial_window: self.config.initial_window,
-                capabilities: 0,
+                capabilities: self.local_capabilities(),
             });
         }
 

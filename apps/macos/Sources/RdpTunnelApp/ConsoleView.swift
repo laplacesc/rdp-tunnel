@@ -4,9 +4,11 @@ import SwiftUI
 struct ConsoleView: View {
     @EnvironmentObject var store: TunnelStore
     @EnvironmentObject var updater: Updater
+    @Environment(\.openWindow) private var openWindow
     @Environment(\.t) private var t
     @State private var showAddHostSheet = false
     @State private var editingHost: FfiHostProfile?
+    @State private var logoffHost: FfiHostProfile?
     @State private var showAddRuleSheet = false
     @State private var editingRule: FfiForwardRule?
     @State private var searchLogText = ""
@@ -73,6 +75,21 @@ struct ConsoleView: View {
                 .interactiveDismissDisabled(updater.isBusy)
         }
         .alert(
+            t.logoffTitle,
+            isPresented: Binding(
+                get: { logoffHost != nil },
+                set: { if !$0 { logoffHost = nil } }
+            ),
+            presenting: logoffHost
+        ) { host in
+            Button(t.cancel, role: .cancel) {}
+            Button(t.logoffConfirm, role: .destructive) {
+                store.logoff(hostId: host.id)
+            }
+        } message: { host in
+            Text(t.logoffMessage(host.name))
+        }
+        .alert(
             t.trustCertTitle,
             isPresented: Binding(
                 get: { store.pendingCertPrompt != nil },
@@ -130,11 +147,17 @@ struct ConsoleView: View {
 
             Divider().overlay(DesignTokens.strokeDivider)
 
-            VStack(alignment: .leading, spacing: 8) {
-                UiPrefsPickers()
+            HStack(spacing: 8) {
+                Button {
+                    openWindow.inFront("settings")
+                } label: {
+                    Label(t.settings, systemImage: "gearshape")
+                }
+                .buttonStyle(.bordered)
+                .fixedSize()
+                Spacer(minLength: 0)
                 VersionButton(updater: updater)
             }
-            .frame(maxWidth: .infinity, alignment: .leading)
             .padding(.horizontal, 14)
             .padding(.vertical, 10)
         }
@@ -165,6 +188,29 @@ struct ConsoleView: View {
         }
         .frame(maxWidth: .infinity, maxHeight: .infinity)
         .background(DesignTokens.surfaceWindow)
+    }
+
+    @ViewBuilder
+    private func logoffButton(_ host: FfiHostProfile, _ status: FfiLogoffStatus) -> some View {
+        let (enabled, help): (Bool, String) = switch status {
+        case .available, .failed, .timedOut: (true, "")
+        case .unsupported: (false, t.logoffUnsupported)
+        case .unknown, .pending: (false, "")
+        }
+        Button(status == .pending ? t.logoffPending : t.logoff) {
+            logoffHost = host
+        }
+        .buttonStyle(.bordered)
+        .disabled(!enabled)
+        .help(help)
+    }
+
+    private func logoffFailure(_ status: FfiLogoffStatus) -> String? {
+        switch status {
+        case .failed(let reason): reason
+        case .timedOut: t.logoffTimedOut
+        default: nil
+        }
     }
 
     private func hostDetail(_ host: FfiHostProfile) -> some View {
@@ -222,6 +268,10 @@ struct ConsoleView: View {
                     }
                     .buttonStyle(.bordered)
 
+                    if tel.state == .connected {
+                        logoffButton(host, tel.logoff)
+                    }
+
                     if isRunning {
                         Button(t.disconnect) {
                             store.disconnect(hostId: host.id)
@@ -236,6 +286,26 @@ struct ConsoleView: View {
                         .tint(DesignTokens.accent)
                     }
                 }
+            }
+
+            if tel.state == .connected, let failure = logoffFailure(tel.logoff) {
+                HStack {
+                    Image(systemName: "exclamationmark.triangle.fill")
+                        .foregroundStyle(DesignTokens.roleDanger)
+                    VStack(alignment: .leading, spacing: 2) {
+                        Text(t.logoffFailedTitle)
+                            .font(.system(size: 13, weight: .semibold))
+                            .foregroundStyle(DesignTokens.textPrimary)
+                        Text(failure)
+                            .font(.system(size: 12))
+                            .foregroundStyle(DesignTokens.textSecondary)
+                    }
+                    Spacer()
+                }
+                .padding(12)
+                .background(DesignTokens.roleDangerBg)
+                .overlay(RoundedRectangle(cornerRadius: 10).stroke(DesignTokens.roleDangerBorder, lineWidth: 1))
+                .clipShape(RoundedRectangle(cornerRadius: 10))
             }
 
             // Yielded Banner

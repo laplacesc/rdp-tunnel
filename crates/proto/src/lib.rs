@@ -4,6 +4,7 @@ pub mod frame;
 pub mod session;
 
 pub use frame::{
+    CAP_LOGOFF,
     DEFAULT_INITIAL_WINDOW, DEFAULT_MAX_DATA_CHUNK, Frame, FrameDecoder, FrameType, HEADER_LEN,
     MAGIC, MAX_PAYLOAD_LEN, OpenErrorCode, PROTOCOL_VERSION, ProtoError, SVC_CHANNEL_NAME,
     TargetAddr,
@@ -44,6 +45,11 @@ mod tests {
                 stream_id: 3,
                 target: TargetAddr::Domain("git.internal.corp".to_string()),
                 port: 443,
+            },
+            Frame::Logoff,
+            Frame::LogoffResult { result: Ok(()) },
+            Frame::LogoffResult {
+                result: Err("拒绝访问".to_string()),
             },
             Frame::OpenOk { stream_id: 3 },
             Frame::OpenErr {
@@ -124,6 +130,63 @@ mod tests {
         let valid = Frame::Ping { nonce: 7 }.encode_to_bytes().unwrap();
         decoder.push(&valid);
         assert_eq!(decoder.decode_next().unwrap(), Some(Frame::Ping { nonce: 7 }));
+    }
+
+    #[test]
+    fn malformed_logoff_frames_are_rejected() {
+        for (frame_type, payload) in [
+            (FrameType::Logoff, &[1u8][..]),
+            (FrameType::LogoffResult, &[1, 0]),
+            (FrameType::LogoffResult, &[1, 0, 5, b'x']),
+            (FrameType::LogoffResult, &[2, 0, 0]),
+        ] {
+            let mut raw = Vec::from(MAGIC);
+            raw.extend_from_slice(&[PROTOCOL_VERSION, frame_type as u8, 0, 0, 0, 0]);
+            raw.extend_from_slice(&(payload.len() as u32).to_be_bytes());
+            raw.extend_from_slice(payload);
+            let mut decoder = FrameDecoder::new();
+            decoder.push(&raw);
+            assert!(matches!(
+                decoder.decode_next(),
+                Err(ProtoError::MalformedPayload(..))
+            ));
+        }
+    }
+
+    #[test]
+    fn logoff_requires_announced_support_and_the_right_role() {
+        let t0 = Instant::now();
+        let mut ctrl = TunnelSession::new(Role::Controller, 100, SessionConfig::default(), t0);
+        let mut agent = TunnelSession::new(Role::Agent, 200, SessionConfig::default(), t0);
+        assert!(ctrl.request_logoff().is_err(), "not ready yet");
+
+        ctrl.initiate_handshake(t0);
+        pump_pair(&mut ctrl, &mut agent, t0);
+        ctrl.request_logoff().unwrap();
+        let (_, agent_ev) = pump_pair(&mut ctrl, &mut agent, t0);
+        assert_eq!(agent_ev, vec![SessionEvent::LogoffRequested]);
+        agent.reply_logoff(Err("denied".into()));
+        let (ctrl_ev, _) = pump_pair(&mut ctrl, &mut agent, t0);
+        assert_eq!(
+            ctrl_ev,
+            vec![SessionEvent::LogoffResult { result: Err("denied".into()) }]
+        );
+
+        // The controller never acts on an inbound request, and stays usable.
+        let request = Frame::Logoff.encode_to_bytes().unwrap();
+        assert!(ctrl.on_channel_bytes(&request, t0).is_empty());
+        assert_eq!(ctrl.state(), SessionState::Ready);
+
+        // An older agent takes over the channel: no request may be sent to it.
+        let old_hello = Frame::Hello {
+            generation_id: 300,
+            initial_window: DEFAULT_INITIAL_WINDOW,
+            capabilities: 0,
+        };
+        ctrl.on_channel_bytes(&old_hello.encode_to_bytes().unwrap(), t0);
+        ctrl.drain_outbound_bytes().unwrap();
+        assert!(ctrl.request_logoff().is_err());
+        assert!(!ctrl.has_outbound());
     }
 
     fn pump_pair(

@@ -263,6 +263,7 @@ async fn main() {
                     agent_cfg.max_streams,
                     ch_in_rx,
                     ch_out_tx,
+                    wts::logoff_current_session,
                 );
 
                 tokio::select! {

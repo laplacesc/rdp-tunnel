@@ -14,6 +14,7 @@ struct StateBadge: View {
                 .font(.system(size: 11.5, weight: .medium))
                 .foregroundStyle(textColor)
                 .monospacedDigit()
+                .fixedSize()
         }
         .padding(.horizontal, 9)
         .padding(.vertical, 3.5)
@@ -198,14 +199,9 @@ struct MenuBarPopoverView: View {
             Divider().overlay(DesignTokens.strokeDivider)
 
             HStack {
-                Toggle(t.launchAtLogin, isOn: Binding(
-                    get: { store.launchAtLogin },
-                    set: { store.setLaunchAtLogin($0) }
-                ))
-                .toggleStyle(.switch)
-                .controlSize(.small)
-                .tint(DesignTokens.accent)
-                .font(.system(size: 12))
+                Button(t.settings) {
+                    openWindow.inFront("settings")
+                }
                 .foregroundStyle(DesignTokens.textSecondary)
 
                 Spacer()
@@ -238,8 +234,7 @@ struct MenuBarPopoverView: View {
     }
 
     private func openConsole() {
-        openWindow(id: "console")
-        NSApp.activate(ignoringOtherApps: true)
+        openWindow.inFront("console")
     }
 
     private var hostList: some View {
@@ -291,6 +286,8 @@ private struct PopoverHostRow: View {
                 Text("\(rulesLabel) · ↑ \(formatBytes(telemetry.totalBytesTx)) · ↓ \(formatBytes(telemetry.totalBytesRx))")
                     .font(DesignTokens.fontMonoSmall)
                     .monospacedDigit()
+                    .lineLimit(1)
+                    .minimumScaleFactor(0.8)
                     .foregroundStyle(DesignTokens.textTertiary)
                 Spacer()
                 if case .yielded = telemetry.state {

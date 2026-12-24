@@ -33,6 +33,14 @@ export interface Messages {
   addWindowsHost: string;
   connect: string;
   disconnect: string;
+  logoff: string;
+  logoffPending: string;
+  logoffUnsupported: string;
+  logoffTitle: string;
+  logoffMessage: (name: string) => string;
+  logoffConfirm: string;
+  logoffFailedTitle: string;
+  logoffTimedOut: string;
   yieldedTitle: string;
   reconnectNow: string;
   untrustedCert: string;
@@ -83,6 +91,11 @@ export interface Messages {
   remoteTargetHost: string;
   remoteTargetPort: string;
   addRule: string;
+  settings: string;
+  general: string;
+  launchAtLogin: string;
+  launchAtLoginFailed: (reason: string) => string;
+  appearanceAndLanguage: string;
   language: string;
   appearance: string;
   followSystem: string;
@@ -134,6 +147,15 @@ export const messages: Record<Lang, Messages> = {
     addWindowsHost: "Add Windows Host",
     connect: "Connect",
     disconnect: "Disconnect",
+    logoff: "Sign Out",
+    logoffPending: "Signing Out…",
+    logoffUnsupported: "Update the Windows agent on this host to use sign-out.",
+    logoffTitle: "Sign Out of Windows?",
+    logoffMessage: (name) =>
+      `This signs out the remote Windows session on "${name}". All programs in it are closed and unsaved work is lost. The tunnel then stays disconnected. After the next sign-in it works only if the agent is set to start with Windows.`,
+    logoffConfirm: "Sign Out",
+    logoffFailedTitle: "Sign-Out Failed",
+    logoffTimedOut: "The remote session is still connected 30 seconds after the request. You can try again.",
     yieldedTitle: "Session Yielded to Interactive Desktop",
     reconnectNow: "Reconnect Now",
     untrustedCert: "Untrusted TLS Certificate",
@@ -185,6 +207,11 @@ export const messages: Record<Lang, Messages> = {
     remoteTargetHost: "Remote Target Host",
     remoteTargetPort: "Remote Target Port",
     addRule: "Add Rule",
+    settings: "Settings",
+    general: "General",
+    launchAtLogin: "Launch at Login",
+    launchAtLoginFailed: (reason) => `Launch at login update failed: ${reason}`,
+    appearanceAndLanguage: "Appearance & Language",
     language: "Language",
     appearance: "Appearance",
     followSystem: "Follow System",
@@ -234,6 +261,15 @@ export const messages: Record<Lang, Messages> = {
     addWindowsHost: "添加 Windows 主机",
     connect: "连接",
     disconnect: "断开",
+    logoff: "注销",
+    logoffPending: "正在注销…",
+    logoffUnsupported: "需要先更新这台主机上的 Windows Agent，才能使用注销。",
+    logoffTitle: "注销 Windows？",
+    logoffMessage: (name) =>
+      `将注销“${name}”上的远程 Windows 会话。其中的程序会全部关闭，未保存的内容会丢失。注销后隧道保持断开。下次登录后，只有 Agent 已设为开机自启，隧道才能使用。`,
+    logoffConfirm: "注销",
+    logoffFailedTitle: "注销失败",
+    logoffTimedOut: "发出请求 30 秒后，远程会话仍未断开。可以重试。",
     yieldedTitle: "会话已让给交互式桌面",
     reconnectNow: "立即重连",
     untrustedCert: "不受信任的 TLS 证书",
@@ -285,6 +321,11 @@ export const messages: Record<Lang, Messages> = {
     remoteTargetHost: "远程目标主机",
     remoteTargetPort: "远程目标端口",
     addRule: "添加规则",
+    settings: "设置",
+    general: "通用",
+    launchAtLogin: "登录时启动",
+    launchAtLoginFailed: (reason) => `更新“登录时启动”失败：${reason}`,
+    appearanceAndLanguage: "外观与语言",
     language: "语言",
     appearance: "外观",
     followSystem: "跟随系统",

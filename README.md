@@ -6,8 +6,8 @@
 基于 RDP 静态虚拟通道（`rdptun`）的独立跨平台桌面应用，提供无界面（headless）的 TCP 端口转发和 SOCKS5 代理，**完全不依赖 FreeRDP 或系统自带的 RDP 客户端**。
 
 基于纯 Rust 的 [IronRDP](https://github.com/Devolutions/IronRDP)（`ironrdp-connector`、`ironrdp-session`、`ironrdp-svc`、`ironrdp-tls`）构建，包含：
-- **macOS 原生桌面应用**（`apps/macos`）：SwiftUI `MenuBarExtra` 弹出面板 + `NavigationSplitView` 管理控制台，通过 UniFFI（`crates/client-ffi`）直接调用 `crates/client-core`。控制台侧边栏底部一行提供「外观」图标分段切换（跟随系统 / 浅色 / 深色）与地球图标「语言」菜单（跟随系统 / 简体中文 / English），切换即时生效且不会断开已连接的主机。
-- **Windows 桌面应用**（`apps/windows`）：Tauri 2 系统托盘应用 + React 管理控制台，侧边栏底部同样提供「外观」分段切换与「语言」菜单，托盘菜单随语言切换。同样静态链接 VC 运行库，无需安装 Visual C++ 运行库。
+- **macOS 原生桌面应用**（`apps/macos`）：SwiftUI `MenuBarExtra` 弹出面板 + `NavigationSplitView` 管理控制台，通过 UniFFI（`crates/client-ffi`）直接调用 `crates/client-core`。独立的「设置」窗口（侧边栏底部或菜单栏弹窗的「设置」，或按 ⌘,）提供「登录时启动」「关窗后保留程序坞图标」「外观」（跟随系统 / 浅色 / 深色）和「语言」（跟随系统 / 简体中文 / English），更改即时生效且不会断开已连接的主机。应用常驻菜单栏，点击程序坞图标可打开控制台；关闭「关窗后保留程序坞图标」后，程序坞图标只在控制台或设置窗口打开时显示。
+- **Windows 桌面应用**（`apps/windows`）：Tauri 2 系统托盘应用 + React 管理控制台，点击侧边栏底部的「设置」可更改「登录时启动」「外观」和「语言」，托盘菜单随语言切换。登录时启动只进入系统托盘，不弹出窗口。同样静态链接 VC 运行库，无需安装 Visual C++ 运行库。
 - **Windows 目标端 Agent**（`crates/win-agent`）：独立单文件程序（`win-agent.exe`，无需管理员权限，静态链接 VC 运行库，不依赖 `vcruntime140.dll`），使用 Win32 `WTSVirtualChannelOpenEx("rdptun")`，带有按会话的单例互斥锁、WTS 会话通知、Win32 托盘图标、`HKCU\...\Run` 开机自启，以及支持热重载的 `agent.toml` 出口白名单策略。
 
 ## 截图
@@ -85,6 +85,8 @@ cargo build -p win-agent --release --target aarch64-pc-windows-msvc
 ```
 双击 `win-agent.exe` 会静默启动到 Windows 系统托盘，不显示控制台窗口（日志写入 `%APPDATA%\rdp-tunnel\win-agent.log`）。点击或右键托盘图标，可查看连接状态与活跃流数量、重新连接通道、打开 `agent.toml`、查看日志、切换 `Start with Windows`（`HKCU\...\Run`），通过 `Language` 子菜单切换托盘语言（跟随系统 / 简体中文 / English，保存在 `HKCU\Software\RdpTunnelAgent\Language`，不影响活跃连接），或正常退出。
 命令行参数：`--no-tray`（无托盘，日志输出到 stderr）、`--log-file <PATH>`、`--config <PATH>`、`--install-autostart`、`--remove-autostart`。
+
+主机已连接时，可在控制端主机详情页点击「注销」，由 Agent 注销远程 Windows 会话，远程桌面黑屏或无法操作时也可以尝试。注销会关闭远端所有程序，未保存的内容会丢失；之后隧道保持断开，不会自动重连。Agent 版本过旧时该按钮不可用，需要先更新 Agent；下次登录后要让隧道自动可用，请开启 Agent 的 `Start with Windows`。
 
 ### 5. 配置 Windows Agent 出口策略（`agent.toml`）
 `win-agent.exe` 读取 `%APPDATA%\rdp-tunnel\agent.toml`（保存后自动重载；在托盘菜单中选择 **Open Config** 时，若文件不存在会创建默认模板）：

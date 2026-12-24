@@ -30,6 +30,8 @@ final class TunnelStore: ObservableObject {
     @Published var logs: [FfiLogEntry] = []
     @Published var selectedHostId: String?
     @Published var errorBanner: String?
+    /// Shown in the Settings window; `errorBanner` is for hosts and tunnels.
+    @Published var settingsError: String?
     @Published var pendingCertPrompt: PendingCertPrompt?
     @Published var launchAtLogin: Bool = false
     @Published private(set) var languagePref: FfiUiLanguage = .system
@@ -92,9 +94,10 @@ final class TunnelStore: ObservableObject {
         do {
             try controller?.setUiPrefs(language: nextLanguage, theme: nextTheme)
         } catch {
-            errorBanner = readableErrorMessage(error)
+            settingsError = readableErrorMessage(error)
             return
         }
+        settingsError = nil
         languagePref = nextLanguage
         themePref = nextTheme
         t = .resolve(nextLanguage)
@@ -177,6 +180,7 @@ final class TunnelStore: ObservableObject {
             totalBytesRx: 0,
             rttMs: nil,
             remoteGeneration: nil,
+            logoff: .unknown,
             rules: []
         )
     }
@@ -193,6 +197,15 @@ final class TunnelStore: ObservableObject {
 
     func disconnect(hostId: String) {
         controller?.disconnectHost(hostId: hostId)
+    }
+
+    func logoff(hostId: String) {
+        do {
+            try controller?.logoffHost(hostId: hostId)
+            errorBanner = nil
+        } catch {
+            errorBanner = readableErrorMessage(error)
+        }
     }
 
     func disconnectAll() {
@@ -283,9 +296,10 @@ final class TunnelStore: ObservableObject {
             } else {
                 try SMAppService.mainApp.unregister()
             }
+            settingsError = nil
             launchAtLogin = SMAppService.mainApp.status == .enabled
         } catch {
-            errorBanner = t.launchAtLoginFailed(readableErrorMessage(error))
+            settingsError = t.launchAtLoginFailed(readableErrorMessage(error))
             launchAtLogin = SMAppService.mainApp.status == .enabled
         }
     }
@@ -349,6 +363,7 @@ final class TunnelStore: ObservableObject {
                 totalBytesRx: current.totalBytesRx,
                 rttMs: current.rttMs,
                 remoteGeneration: current.remoteGeneration,
+                logoff: current.logoff,
                 rules: current.rules
             )
             telemetryByHost[hostId] = current

@@ -16,7 +16,8 @@ mod imp {
         RegOpenKeyExW, RegQueryValueExW, RegSetValueExW,
     };
     use windows::Win32::System::RemoteDesktop::{
-        WTS_CURRENT_SESSION, WTSFreeMemory, WTSVirtualChannelClose, WTSVirtualChannelOpenEx,
+        WTS_CURRENT_SESSION, WTSFreeMemory, WTSLogoffSession, WTSVirtualChannelClose,
+        WTSVirtualChannelOpenEx,
         WTSVirtualChannelQuery, WTSVirtualFileHandle,
     };
     use windows::Win32::System::Threading::{
@@ -136,6 +137,12 @@ mod imp {
 
     /// Opens the static virtual channel `channel_name` via WTSVirtualChannelOpenEx and spawns
     /// blocking reader & writer threads bridged into Tokio channels.
+    /// Signs out the session this process runs in. Returns once Windows accepts the request, so
+    /// the caller can still report the result.
+    pub fn logoff_current_session() -> Result<(), String> {
+        unsafe { WTSLogoffSession(None, WTS_CURRENT_SESSION, false) }.map_err(|e| e.to_string())
+    }
+
     pub fn open_wts_channel(
         channel_name: &str,
     ) -> Result<
@@ -429,6 +436,10 @@ mod imp {
         Err("HKCU autorun is only supported on Windows".into())
     }
 
+    pub fn logoff_current_session() -> Result<(), String> {
+        Err("sign-out is only supported on Windows".into())
+    }
+
     pub fn open_wts_channel(
         _channel_name: &str,
     ) -> Result<
@@ -444,5 +455,6 @@ mod imp {
 }
 
 pub use imp::{
-    acquire_single_instance, is_hkcu_autorun_enabled, open_wts_channel, set_hkcu_autorun,
+    acquire_single_instance, is_hkcu_autorun_enabled, logoff_current_session, open_wts_channel,
+    set_hkcu_autorun,
 };

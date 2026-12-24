@@ -16,6 +16,8 @@ pub const DEFAULT_INITIAL_WINDOW: u32 = 256 * 1024;
 pub const DEFAULT_MAX_DATA_CHUNK: usize = 16 * 1024;
 /// Custom RDP Static Virtual Channel name (`rdptun`, <= 7 ASCII chars per MS-RDPBCGR).
 pub const SVC_CHANNEL_NAME: &str = "rdptun";
+/// Capability bit announced by an agent that can sign out its own Windows session.
+pub const CAP_LOGOFF: u32 = 1 << 0;
 
 #[derive(Debug, Error, PartialEq, Eq)]
 pub enum ProtoError {
@@ -47,6 +49,8 @@ pub enum FrameType {
     Rst = 0x09,
     Ping = 0x0A,
     Pong = 0x0B,
+    Logoff = 0x0C,
+    LogoffResult = 0x0D,
 }
 
 impl TryFrom<u8> for FrameType {
@@ -65,6 +69,8 @@ impl TryFrom<u8> for FrameType {
             0x09 => Ok(Self::Rst),
             0x0A => Ok(Self::Ping),
             0x0B => Ok(Self::Pong),
+            0x0C => Ok(Self::Logoff),
+            0x0D => Ok(Self::LogoffResult),
             other => Err(ProtoError::UnknownFrameType(other)),
         }
     }
@@ -144,6 +150,13 @@ pub enum Frame {
     },
     Pong {
         nonce: u64,
+    },
+    /// Controller asks the agent to sign out the Windows session it runs in.
+    /// Only valid towards a peer that announced [`CAP_LOGOFF`]; older peers reset on it.
+    Logoff,
+    /// `Ok` means Windows accepted the request, not that the session has ended.
+    LogoffResult {
+        result: Result<(), String>,
     },
 }
 
@@ -265,6 +278,15 @@ impl Frame {
             Frame::Pong { nonce } => {
                 payload.put_u64(*nonce);
                 (FrameType::Pong, 0)
+            }
+            Frame::Logoff => (FrameType::Logoff, 0),
+            Frame::LogoffResult { result } => {
+                let msg_bytes = result.as_ref().err().map_or(&[][..], |m| m.as_bytes());
+                let clamped = &msg_bytes[..msg_bytes.len().min(u16::MAX as usize)];
+                payload.put_u8(result.is_err() as u8);
+                payload.put_u16(clamped.len() as u16);
+                payload.put_slice(clamped);
+                (FrameType::LogoffResult, 0)
             }
         };
 
@@ -545,6 +567,31 @@ fn decode_payload(
             Ok(Frame::Pong {
                 nonce: payload.get_u64(),
             })
+        }
+        FrameType::Logoff => {
+            if !payload.is_empty() {
+                return Err(ProtoError::MalformedPayload("LOGOFF", "expected empty payload"));
+            }
+            Ok(Frame::Logoff)
+        }
+        FrameType::LogoffResult => {
+            if payload.len() < 3 {
+                return Err(ProtoError::MalformedPayload("LOGOFF_RESULT", "truncated header"));
+            }
+            let status = payload.get_u8();
+            let msg_len = payload.get_u16() as usize;
+            if payload.len() != msg_len {
+                return Err(ProtoError::MalformedPayload(
+                    "LOGOFF_RESULT",
+                    "message length mismatch",
+                ));
+            }
+            let result = match status {
+                0 => Ok(()),
+                1 => Err(String::from_utf8_lossy(&payload).into_owned()),
+                _ => return Err(ProtoError::MalformedPayload("LOGOFF_RESULT", "unknown status")),
+            };
+            Ok(Frame::LogoffResult { result })
         }
     }
 }

@@ -28,10 +28,19 @@ extension TunnelStore {
             host("staging", "Staging", "198.51.100.30", []),
         ]
         selectedHostId = "lab"
+        // RDPTUN_DEMO_LOGOFF=unsupported|pending|failed|timeout shows the other sign-out states.
+        let logoff: FfiLogoffStatus = switch ProcessInfo.processInfo.environment["RDPTUN_DEMO_LOGOFF"] {
+        case "unsupported": .unsupported
+        case "pending": .pending
+        case "failed": .failed(reason: "Access is denied. (0x80070005)")
+        case "timeout": .timedOut
+        default: .available
+        }
         telemetryByHost = [
             "lab": FfiHostTelemetry(
                 hostId: "lab", state: .connected, activeStreams: 3,
                 totalBytesTx: 1_887_436, totalBytesRx: 24_117_248, rttMs: 18, remoteGeneration: 0x5f3a9c21,
+                logoff: logoff,
                 rules: [
                     ruleTel("web", 2, 1_258_291, 20_971_520),
                     ruleTel("socks", 1, 629_145, 3_145_728),
@@ -39,7 +48,8 @@ extension TunnelStore {
                 ]),
             "staging": FfiHostTelemetry(
                 hostId: "staging", state: .reconnecting(attempt: 2, nextRetrySecs: 8, reason: "connection reset"),
-                activeStreams: 0, totalBytesTx: 0, totalBytesRx: 0, rttMs: nil, remoteGeneration: nil, rules: []),
+                activeStreams: 0, totalBytesTx: 0, totalBytesRx: 0, rttMs: nil, remoteGeneration: nil,
+                logoff: .unknown, rules: []),
         ]
         let t0 = UInt64(Date().timeIntervalSince1970 * 1000) - 300_000
         logs = [

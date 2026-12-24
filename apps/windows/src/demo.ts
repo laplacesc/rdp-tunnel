@@ -3,7 +3,7 @@
 import { mockIPC } from "@tauri-apps/api/mocks";
 import { emit } from "@tauri-apps/api/event";
 import type { ReleaseInfo } from "./update";
-import type { HostProfile, HostTelemetry, LogEntry } from "./types";
+import type { HostProfile, HostTelemetry, LogEntry, LogoffStatus } from "./types";
 import type { UiPrefs } from "./i18n";
 
 const rule = (id: string, name: string, bind_port: number, target_host: string, target_port: number) => ({
@@ -51,6 +51,21 @@ const ruleTel = (rule_id: string, active_connections: number, bytes_tx: number, 
   last_error: null,
 });
 
+// ?logoff=unsupported|pending|failed|timed_out shows the other sign-out states.
+const demoLogoff = (): LogoffStatus => {
+  const status = new URLSearchParams(location.search).get("logoff");
+  switch (status) {
+    case "unsupported":
+    case "pending":
+    case "timed_out":
+      return { status };
+    case "failed":
+      return { status, reason: "Access is denied. (0x80070005)" };
+    default:
+      return { status: "available" };
+  }
+};
+
 const telemetry: HostTelemetry[] = [
   {
     host_id: "lab",
@@ -60,6 +75,7 @@ const telemetry: HostTelemetry[] = [
     total_bytes_rx: 24_117_248,
     rtt_ms: 18,
     remote_generation: 0x5f3a9c21,
+    logoff: demoLogoff(),
     rules: {
       web: ruleTel("web", 2, 1_258_291, 20_971_520),
       socks: ruleTel("socks", 1, 629_145, 3_145_728),
@@ -74,6 +90,7 @@ const telemetry: HostTelemetry[] = [
     total_bytes_rx: 0,
     rtt_ms: null,
     remote_generation: null,
+    logoff: { status: "unknown" },
     rules: {},
   },
 ];
@@ -95,11 +112,11 @@ const logs: LogEntry[] = [
 }));
 
 const demoRelease: ReleaseInfo = {
-  version: "1.2.0",
+  version: "1.3.0",
   published_at: "2026-12-20T08:00:00Z",
   notes:
     "- 修复诊断日志展开后无法滚动、底部被截断\n- 控制端左下角显示版本号，可检查更新\n- 后台每日自动检查新版本并在版本号上提示\n- 下载更新前校验 SHA-256",
-  html_url: "https://github.com/laplacesc/rdp-tunnel/releases/tag/v1.2.0",
+  html_url: "https://github.com/laplacesc/rdp-tunnel/releases/tag/v1.3.0",
   asset_name: "rdp-tunnel-windows.exe",
   asset_url: "https://example.invalid/rdp-tunnel-windows.exe",
   asset_size: 20 * 1048576,
@@ -130,11 +147,17 @@ export function installDemoBackend() {
     theme: theme === "light" || theme === "dark" ? theme : "system",
     resolvedLanguage: params.get("lang") === "en" ? "en" : "zh-Hans",
   };
+  let launchAtLogin = false;
   mockIPC(
-    (cmd) => {
+    (cmd, args) => {
       switch (cmd) {
         case "get_ui_prefs":
           return prefs;
+        case "get_launch_at_login":
+          return launchAtLogin;
+        case "set_launch_at_login":
+          launchAtLogin = !!args && "enabled" in args && args.enabled === true;
+          return;
         case "list_hosts":
           return hosts;
         case "telemetry_snapshot":
@@ -142,7 +165,7 @@ export function installDemoBackend() {
         case "recent_logs":
           return logs;
         case "app_version":
-          return "1.1.1";
+          return "1.2.1";
         case "check_for_update":
           return sleep(800).then(() => (hasUpdate ? demoRelease : null));
         case "download_update":

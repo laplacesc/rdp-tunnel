@@ -54,7 +54,8 @@ Status color marks the badge dot, tint and border only. Badge text stays `text.p
 - System font (SF Pro / SF Mono) at Apple's sizes: title 22 semibold, section 15 semibold, body 13, caption 11.5. No serif.
 - Grey layered surfaces, translucent sidebar over `.ultraThinMaterial`, 1px dividers.
 - Radius: control 6, card 10, dialog 12. System accent blue.
-- Editors are `Form` with `.formStyle(.grouped)`; buttons use `.bordered` / `.borderedProminent`.
+- Settings live in their own window, opened from the sidebar footer, the popover or ⌘,.
+- Editors and Settings are `Form` with `.formStyle(.grouped)`; buttons use `.bordered` / `.borderedProminent`.
 - Button sizes: regular control size (~28pt) for actions in the console and the popover header; `.small` (~22pt) only for row actions inside dense popover rows and banners. Never `.mini`. Text-only and icon controls keep a hit target of at least 22pt.
 
 ## Windows style (Fluent 2)
@@ -62,13 +63,14 @@ Status color marks the badge dot, tint and border only. Badge text stays `text.p
 - Segoe UI Variable, Cascadia Mono. Body 14px; title and section use the `--type-*` variables.
 - Mica-like window surface, white/grey cards with 1px stroke.
 - Radius: controls 4px, cards and dialogs 8px. Buttons 32px high; accent button uses `--accent` with `--text-on-accent`.
+- Settings are a page in the main pane, opened from the sidebar footer: one card per setting, control on the right.
 - Inputs: filled control with an accent bottom border on focus. Rule enable is a toggle switch (`role="switch"`).
 
 ## Interaction rules
 
 These come from the `ui-interaction` spec and hold on both controllers.
 
-1. **Buttons carry a text label.** Icon-only is allowed only for dismissing a banner or sheet, window chrome, and the theme segmented control; those carry an accessibility label and a tooltip.
+1. **Buttons carry a text label.** Icon-only is allowed only for dismissing a banner or sheet and for window chrome; those carry an accessibility label and a tooltip.
 2. **Destructive actions live in the editor.** Delete Host… / Delete Rule… sits at the bottom of the item's editor, in red, separated from Save/Cancel, with a one-line consequence. The detail header and rule rows only offer Edit.
 3. **Destructive actions are confirmed.** A dialog names the item and the consequence; Cancel is the default.
 4. **Hosts and rules are editable** in a sheet pre-filled with current values. Leaving the password blank keeps the stored one.
@@ -79,10 +81,10 @@ Themes: Follow System (default), Light, Dark. Switching never interrupts running
 
 ## Screenshots
 
-`design/screenshots/` is shot from fake data (RFC 5737 addresses, user `demo`), never from real hosts or accounts:
+`design/screenshots/` is shot from fake data (RFC 5737 addresses, user `demo`), never from real hosts or accounts. `README.md` uses the Chinese images, `README.en.md` the English ones (`-en` suffix):
 
-- macOS: `RDPTUN_DEMO=1` before launching the app (`open -n --env RDPTUN_DEMO=1 dist/RdpTunnelDesktop.app`); data in `apps/macos/Sources/RdpTunnelApp/DemoData.swift`.
-- Windows: `npm run dev` in `apps/windows`, then open `http://localhost:1420/?demo&theme=light` (or `dark`) at 1100×672; data in `apps/windows/src/demo.ts`, dev builds only.
+- macOS: `RDPTUN_DEMO=1` before launching the app (`open -n --env RDPTUN_DEMO=1 dist/RdpTunnelDesktop.app --args -AppleLanguages "(en)"`, or `"(zh-Hans)"`); data in `apps/macos/Sources/RdpTunnelApp/DemoData.swift`.
+- Windows: `npm run dev` in `apps/windows`, then open `http://localhost:1420/?demo&theme=light` (or `dark`; add `&lang=en` for English) at 1100×672; data in `apps/windows/src/demo.ts`, dev builds only.
 
 ## History
 

@@ -1,6 +1,7 @@
 use bytes::Bytes;
 use std::collections::HashMap;
 use std::net::{IpAddr, Ipv4Addr, Ipv6Addr};
+use std::sync::{Arc, Mutex};
 use std::time::{Duration, Instant};
 use tokio::io::{AsyncReadExt, AsyncWriteExt};
 use tokio::net::{TcpListener, TcpStream};
@@ -10,7 +11,11 @@ use tracing::{debug, info, warn};
 use proto::{OpenErrorCode, Role, SessionConfig, SessionEvent, TargetAddr, TunnelSession};
 
 use crate::config::{ForwardRule, RuleKind};
-use crate::telemetry::RuleTelemetry;
+use crate::state::LogoffIntent;
+use crate::telemetry::{LogoffStatus, RuleTelemetry};
+
+/// How long a requested sign-out may take before it is reported as unfinished.
+const LOGOFF_TIMEOUT: Duration = Duration::from_secs(30);
 
 #[derive(Debug, Clone, Default)]
 pub struct EngineTelemetrySnapshot {
@@ -19,6 +24,7 @@ pub struct EngineTelemetrySnapshot {
     pub total_bytes_rx: u64,
     pub rtt_ms: Option<u32>,
     pub remote_generation: Option<u64>,
+    pub logoff: LogoffStatus,
     pub rules: HashMap<String, RuleTelemetry>,
 }
 
@@ -46,6 +52,7 @@ enum MuxCmd {
         bytes: u32,
     },
     UpdateRules(Vec<ForwardRule>),
+    Logoff,
     Shutdown,
 }
 
@@ -86,11 +93,20 @@ impl Drop for ActiveListener {
 #[derive(Clone)]
 pub struct EngineControl {
     cmd_tx: mpsc::UnboundedSender<MuxCmd>,
+    logoff_intent: Arc<Mutex<LogoffIntent>>,
 }
 
 impl EngineControl {
     pub fn update_rules(&self, rules: Vec<ForwardRule>) {
         let _ = self.cmd_tx.send(MuxCmd::UpdateRules(rules));
+    }
+
+    pub fn request_logoff(&self) {
+        let _ = self.cmd_tx.send(MuxCmd::Logoff);
+    }
+
+    pub fn logoff_intent(&self) -> LogoffIntent {
+        *self.logoff_intent.lock().unwrap()
     }
 
     pub fn shutdown(&self) {
@@ -108,9 +124,13 @@ pub async fn run_tunnel_engine(
     control_tx: Option<oneshot::Sender<EngineControl>>,
 ) -> Result<(), String> {
     let (cmd_tx, mut cmd_rx) = mpsc::unbounded_channel::<MuxCmd>();
+    let logoff_intent = Arc::new(Mutex::new(LogoffIntent::None));
+    let mut logoff = LogoffStatus::Unknown;
+    let mut logoff_deadline = tokio::time::Instant::now();
     if let Some(tx) = control_tx {
         let _ = tx.send(EngineControl {
             cmd_tx: cmd_tx.clone(),
+            logoff_intent: Arc::clone(&logoff_intent),
         });
     }
 
@@ -135,6 +155,7 @@ pub async fn run_tunnel_engine(
         total_rx,
         last_rtt_ms,
         session.peer_generation(),
+        &logoff,
         &rule_stats,
     );
 
@@ -154,7 +175,23 @@ pub async fn run_tunnel_engine(
                     match event {
                         SessionEvent::Ready { peer_generation, .. } => {
                             info!(peer_generation, "rdptun handshake complete");
+                            if logoff != LogoffStatus::Pending {
+                                logoff = if session.peer_supports_logoff() {
+                                    LogoffStatus::Available
+                                } else {
+                                    LogoffStatus::Unsupported
+                                };
+                            }
                         }
+                        SessionEvent::LogoffResult { result } => {
+                            // Accepted: keep waiting for the session to end.
+                            if let Err(reason) = result {
+                                *logoff_intent.lock().unwrap() = LogoffIntent::None;
+                                logoff = LogoffStatus::Failed { reason };
+                            }
+                        }
+                        // Agent-side event; the session never emits it for a controller.
+                        SessionEvent::LogoffRequested => {}
                         SessionEvent::StreamOpened { stream_id } => {
                             if let Some(pending) = pending_opens.remove(&stream_id) {
                                 let (dl_tx, dl_rx) = mpsc::channel(128);
@@ -228,6 +265,10 @@ pub async fn run_tunnel_engine(
                 }
             }
             _ = tick_interval.tick() => {
+                if logoff == LogoffStatus::Pending && tokio::time::Instant::now() >= logoff_deadline {
+                    *logoff_intent.lock().unwrap() = LogoffIntent::TimedOut;
+                    logoff = LogoffStatus::TimedOut;
+                }
                 let events = session.on_tick(Instant::now());
                 if let Err(e) = flush_session(&mut session, &svc_out_tx) {
                     exit_result = Err(e);
@@ -244,6 +285,17 @@ pub async fn run_tunnel_engine(
                 let Some(cmd) = maybe_cmd else { break 'main; };
                 match cmd {
                     MuxCmd::Shutdown => break 'main,
+                    MuxCmd::Logoff => {
+                        if logoff.can_request() && session.request_logoff().is_ok() {
+                            *logoff_intent.lock().unwrap() = LogoffIntent::Pending;
+                            logoff = LogoffStatus::Pending;
+                            logoff_deadline = tokio::time::Instant::now() + LOGOFF_TIMEOUT;
+                            if let Err(e) = flush_session(&mut session, &svc_out_tx) {
+                                exit_result = Err(e);
+                                break 'main;
+                            }
+                        }
+                    }
                     MuxCmd::UpdateRules(rules) => {
                         reconcile_listeners(&rules, &mut listeners, &mut rule_stats, &cmd_tx).await;
                     }
@@ -308,6 +360,7 @@ pub async fn run_tunnel_engine(
             total_rx,
             last_rtt_ms,
             session.peer_generation(),
+            &logoff,
             &rule_stats,
         );
     }
@@ -363,6 +416,7 @@ fn publish_telemetry(
     total_bytes_rx: u64,
     rtt_ms: Option<u32>,
     remote_generation: Option<u64>,
+    logoff: &LogoffStatus,
     rule_stats: &HashMap<String, RuleTelemetry>,
 ) {
     let _ = tx.send(EngineTelemetrySnapshot {
@@ -371,6 +425,7 @@ fn publish_telemetry(
         total_bytes_rx,
         rtt_ms,
         remote_generation,
+        logoff: logoff.clone(),
         rules: rule_stats.clone(),
     });
 }
@@ -965,6 +1020,106 @@ mod tests {
         let _ = engine_task.await;
         agent_task.abort();
         echo_task.abort();
+    }
+
+    struct LogoffRig {
+        control: EngineControl,
+        telemetry: watch::Receiver<EngineTelemetrySnapshot>,
+        to_engine: mpsc::UnboundedSender<Vec<u8>>,
+        from_engine: mpsc::UnboundedReceiver<Vec<u8>>,
+    }
+
+    impl LogoffRig {
+        /// Engine connected to a hand-driven agent that announces `capabilities`.
+        async fn start(capabilities: u32) -> Self {
+            let (to_engine, svc_in) = mpsc::unbounded_channel();
+            let (svc_out, from_engine) = mpsc::unbounded_channel();
+            let (tel_tx, telemetry) = watch::channel(EngineTelemetrySnapshot::default());
+            let (ctrl_tx, ctrl_rx) = oneshot::channel();
+            tokio::spawn(run_tunnel_engine(
+                vec![],
+                SessionConfig::default(),
+                svc_in,
+                svc_out,
+                tel_tx,
+                Some(ctrl_tx),
+            ));
+            let control = ctrl_rx.await.unwrap();
+            let rig = Self { control, telemetry, to_engine, from_engine };
+            rig.send(proto::Frame::Hello {
+                generation_id: 7,
+                initial_window: 65_536,
+                capabilities,
+            });
+            rig
+        }
+
+        fn send(&self, frame: proto::Frame) {
+            self.to_engine.send(frame.encode_to_bytes().unwrap().to_vec()).unwrap();
+        }
+
+        async fn wait_status(&mut self, want: LogoffStatus) {
+            tokio::time::timeout(
+                Duration::from_secs(60),
+                self.telemetry.wait_for(|s| s.logoff == want),
+            )
+            .await
+            .unwrap_or_else(|_| panic!("status never became {want:?}"))
+            .unwrap();
+        }
+
+        fn sent_logoff(&mut self) -> bool {
+            let mut decoder = proto::FrameDecoder::new();
+            while let Ok(bytes) = self.from_engine.try_recv() {
+                decoder.push(&bytes);
+            }
+            let mut found = false;
+            while let Some(frame) = decoder.decode_next().unwrap() {
+                found |= frame == proto::Frame::Logoff;
+            }
+            found
+        }
+    }
+
+    #[tokio::test(start_paused = true)]
+    async fn logoff_accepted_stays_pending_then_times_out_and_can_be_retried() {
+        let mut rig = LogoffRig::start(proto::CAP_LOGOFF).await;
+        rig.wait_status(LogoffStatus::Available).await;
+        rig.control.request_logoff();
+        rig.wait_status(LogoffStatus::Pending).await;
+        assert!(rig.sent_logoff());
+
+        rig.send(proto::Frame::LogoffResult { result: Ok(()) });
+        tokio::time::sleep(Duration::from_secs(25)).await;
+        assert_eq!(rig.telemetry.borrow().logoff, LogoffStatus::Pending);
+        assert_eq!(rig.control.logoff_intent(), LogoffIntent::Pending);
+
+        rig.wait_status(LogoffStatus::TimedOut).await;
+        assert_eq!(rig.control.logoff_intent(), LogoffIntent::TimedOut);
+
+        rig.control.request_logoff();
+        rig.wait_status(LogoffStatus::Pending).await;
+        assert_eq!(rig.control.logoff_intent(), LogoffIntent::Pending);
+    }
+
+    #[tokio::test(start_paused = true)]
+    async fn logoff_refusal_clears_the_intent() {
+        let mut rig = LogoffRig::start(proto::CAP_LOGOFF).await;
+        rig.wait_status(LogoffStatus::Available).await;
+        rig.control.request_logoff();
+        rig.send(proto::Frame::LogoffResult { result: Err("denied".into()) });
+        rig.wait_status(LogoffStatus::Failed { reason: "denied".into() }).await;
+        assert_eq!(rig.control.logoff_intent(), LogoffIntent::None);
+    }
+
+    #[tokio::test(start_paused = true)]
+    async fn logoff_is_never_sent_to_an_agent_without_support() {
+        let mut rig = LogoffRig::start(0).await;
+        rig.wait_status(LogoffStatus::Unsupported).await;
+        rig.control.request_logoff();
+        tokio::time::sleep(Duration::from_secs(3)).await;
+        assert!(!rig.sent_logoff());
+        assert_eq!(rig.control.logoff_intent(), LogoffIntent::None);
     }
 
     #[tokio::test]

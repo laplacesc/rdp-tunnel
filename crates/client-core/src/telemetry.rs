@@ -35,6 +35,28 @@ pub struct RuleTelemetry {
     pub last_error: Option<String>,
 }
 
+/// Whether the remote Windows session can be signed out, and how the last request went.
+#[derive(Debug, Clone, Default, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(tag = "status", rename_all = "snake_case")]
+pub enum LogoffStatus {
+    /// No agent handshake yet.
+    #[default]
+    Unknown,
+    Unsupported,
+    Available,
+    Pending,
+    /// Windows refused the request.
+    Failed { reason: String },
+    /// The session is still up long after the request.
+    TimedOut,
+}
+
+impl LogoffStatus {
+    pub fn can_request(&self) -> bool {
+        matches!(self, Self::Available | Self::Failed { .. } | Self::TimedOut)
+    }
+}
+
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
 pub struct HostTelemetry {
     pub host_id: String,
@@ -44,6 +66,7 @@ pub struct HostTelemetry {
     pub total_bytes_rx: u64,
     pub rtt_ms: Option<u32>,
     pub remote_generation: Option<u64>,
+    pub logoff: LogoffStatus,
     pub rules: HashMap<String, RuleTelemetry>,
 }
 
@@ -57,6 +80,7 @@ impl HostTelemetry {
             total_bytes_rx: 0,
             rtt_ms: None,
             remote_generation: None,
+            logoff: LogoffStatus::Unknown,
             rules: HashMap::new(),
         }
     }

@@ -36,6 +36,7 @@ enum AgentEvent {
     SocketErr {
         stream_id: u32,
     },
+    LogoffDone(Result<(), String>),
 }
 
 /// Runs the transport-agnostic `rdptun` Agent multiplexer over a virtual channel pair.
@@ -47,6 +48,7 @@ pub async fn run_agent_session(
     max_streams: usize,
     mut ch_in_rx: mpsc::UnboundedReceiver<Vec<u8>>,
     ch_out_tx: std::sync::mpsc::Sender<Vec<u8>>,
+    logoff: fn() -> Result<(), String>,
 ) -> Result<(), String> {
     let _status_guard = SessionStatusGuard(Arc::clone(&status));
     let local_gen: u64 = rand::random::<u64>().max(1);
@@ -124,6 +126,13 @@ pub async fn run_agent_session(
                         SessionEvent::StreamReset { stream_id, .. } => {
                             writers.remove(&stream_id);
                             status.set_active_streams(writers.len());
+                        }
+                        SessionEvent::LogoffRequested => {
+                            info!("controller requested sign-out of this Windows session");
+                            let ev_tx = ev_tx.clone();
+                            tokio::task::spawn_blocking(move || {
+                                let _ = ev_tx.send(AgentEvent::LogoffDone(logoff()));
+                            });
                         }
                         SessionEvent::SessionUnhealthy { reason } => {
                             warn!(%reason, "win-agent session unhealthy");
@@ -207,6 +216,13 @@ pub async fn run_agent_session(
                         writers.remove(&stream_id);
                         status.set_active_streams(writers.len());
                         session.send_rst(stream_id, 1);
+                    }
+                    AgentEvent::LogoffDone(result) => {
+                        match &result {
+                            Ok(()) => info!("Windows accepted the sign-out"),
+                            Err(e) => warn!(%e, "Windows refused the sign-out"),
+                        }
+                        session.reply_logoff(result);
                     }
                 }
                 if let Err(e) = flush_agent(&mut session, &ch_out_tx) {
@@ -308,4 +324,102 @@ async fn dial_with_policy(
         }
     }
     Err((OpenErrorCode::ConnectRefused, last_err))
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use crate::policy::PolicyConfig;
+
+    struct Controller {
+        session: TunnelSession,
+        to_agent: mpsc::UnboundedSender<Vec<u8>>,
+        from_agent: std::sync::mpsc::Receiver<Vec<u8>>,
+    }
+
+    impl Controller {
+        /// Starts an agent with the given fake sign-out and completes the handshake.
+        async fn connect(logoff: fn() -> Result<(), String>) -> Self {
+            let policy = CompiledPolicy::compile(&PolicyConfig {
+                allow_loopback: true,
+                allow_all: true,
+                ..Default::default()
+            })
+            .unwrap();
+            let (to_agent, agent_in) = mpsc::unbounded_channel();
+            let (agent_out, from_agent) = std::sync::mpsc::channel();
+            tokio::spawn(run_agent_session(
+                Arc::new(ArcSwap::from_pointee(policy)),
+                Arc::new(AgentStatus::new()),
+                SessionConfig::default(),
+                Duration::from_secs(2),
+                8,
+                agent_in,
+                agent_out,
+                logoff,
+            ));
+            let session =
+                TunnelSession::new(Role::Controller, 1, SessionConfig::default(), Instant::now());
+            let mut ctrl = Self { session, to_agent, from_agent };
+            ctrl.wait_for(|e| matches!(e, SessionEvent::Ready { .. })).await;
+            ctrl
+        }
+
+        async fn wait_for(&mut self, want: fn(&SessionEvent) -> bool) -> SessionEvent {
+            for _ in 0..500 {
+                let out = self.session.drain_outbound_bytes().unwrap();
+                if !out.is_empty() {
+                    self.to_agent.send(out.to_vec()).unwrap();
+                }
+                if let Ok(bytes) = self.from_agent.try_recv() {
+                    let events = self.session.on_channel_bytes(&bytes, Instant::now());
+                    if let Some(ev) = events.into_iter().find(want) {
+                        return ev;
+                    }
+                } else {
+                    tokio::time::sleep(Duration::from_millis(10)).await;
+                }
+            }
+            panic!("agent did not send the expected event");
+        }
+
+        async fn logoff(&mut self) -> Result<(), String> {
+            self.session.request_logoff().unwrap();
+            match self.wait_for(|e| matches!(e, SessionEvent::LogoffResult { .. })).await {
+                SessionEvent::LogoffResult { result } => result,
+                _ => unreachable!(),
+            }
+        }
+    }
+
+    #[tokio::test]
+    async fn accepted_logoff_is_reported() {
+        let mut ctrl = Controller::connect(|| Ok(())).await;
+        assert_eq!(ctrl.logoff().await, Ok(()));
+    }
+
+    #[tokio::test]
+    async fn refused_logoff_is_reported_and_streams_survive() {
+        let listener = tokio::net::TcpListener::bind("127.0.0.1:0").await.unwrap();
+        let port = listener.local_addr().unwrap().port();
+        tokio::spawn(async move {
+            let (mut s, _) = listener.accept().await.unwrap();
+            let (mut rd, mut wr) = s.split();
+            let _ = tokio::io::copy(&mut rd, &mut wr).await;
+        });
+
+        let mut ctrl = Controller::connect(|| Err("denied".into())).await;
+        let target = TargetAddr::Ipv4(std::net::Ipv4Addr::LOCALHOST);
+        let stream_id = ctrl.session.open_stream(target, port).unwrap();
+        ctrl.wait_for(|e| matches!(e, SessionEvent::StreamOpened { .. })).await;
+
+        assert_eq!(ctrl.logoff().await, Err("denied".to_string()));
+
+        ctrl.session.send_data(stream_id, Bytes::from_static(b"still up")).unwrap();
+        let echoed = ctrl.wait_for(|e| matches!(e, SessionEvent::StreamData { .. })).await;
+        assert_eq!(
+            echoed,
+            SessionEvent::StreamData { stream_id, data: Bytes::from_static(b"still up") }
+        );
+    }
 }

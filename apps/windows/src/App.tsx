@@ -55,7 +55,34 @@ function statusLabel(s: HostState, t: Messages): string {
 
 type HostModal = null | { mode: "add" } | { mode: "edit"; host: HostProfile };
 type RuleModal = null | { mode: "add" } | { mode: "edit"; rule: ForwardRule };
-type Confirm = null | { kind: "host"; host: HostProfile } | { kind: "rule"; rule: ForwardRule };
+type Confirm =
+  | null
+  | { kind: "host"; host: HostProfile }
+  | { kind: "rule"; rule: ForwardRule }
+  | { kind: "logoff"; host: HostProfile };
+
+function confirmText(c: NonNullable<Confirm>, t: Messages) {
+  switch (c.kind) {
+    case "host":
+      return {
+        title: t.confirmHostTitle,
+        message: t.confirmHostMessage(c.host.name, c.host.host, c.host.port),
+        confirmLabel: t.delete,
+      };
+    case "rule":
+      return {
+        title: t.confirmRuleTitle,
+        message: t.confirmRuleMessage(c.rule.name, c.rule.bind_addr, c.rule.bind_port),
+        confirmLabel: t.delete,
+      };
+    case "logoff":
+      return {
+        title: t.logoffTitle,
+        message: t.logoffMessage(c.host.name),
+        confirmLabel: t.logoffConfirm,
+      };
+  }
+}
 
 const emptyHostForm = { name: "", host: "", port: "3389", username: "", password: "" };
 const emptyRuleForm = {
@@ -114,6 +141,7 @@ function emptyTelemetry(hostId: string): HostTelemetry {
     total_bytes_rx: 0,
     rtt_ms: null,
     remote_generation: null,
+    logoff: { status: "unknown" },
     rules: {},
   };
 }
@@ -121,17 +149,17 @@ function emptyTelemetry(hostId: string): HostTelemetry {
 export function App() {
   const { t, prefs, setPrefs } = useI18n();
   const themeOptions = [
-    ["system", t.followSystem, <svg viewBox="0 0 16 16" aria-hidden="true"><circle cx="8" cy="8" r="5.75" /><path d="M8 2.25a5.75 5.75 0 0 1 0 11.5z" fill="currentColor" /></svg>],
-    ["light", t.light, <svg viewBox="0 0 16 16" aria-hidden="true"><circle cx="8" cy="8" r="2.75" /><path d="M8 1.5v1.5M8 13v1.5M1.5 8H3M13 8h1.5M3.4 3.4l1.06 1.06M11.54 11.54l1.06 1.06M3.4 12.6l1.06-1.06M11.54 4.46l1.06-1.06" /></svg>],
-    ["dark", t.dark, <svg viewBox="0 0 16 16" aria-hidden="true"><path d="M13.25 9.6A5.5 5.5 0 0 1 6.4 2.75a5.5 5.5 0 1 0 6.85 6.85z" /></svg>],
-  ] as const satisfies readonly (readonly [ThemePref, string, React.JSX.Element])[];
+    ["system", t.followSystem],
+    ["light", t.light],
+    ["dark", t.dark],
+  ] as const satisfies readonly (readonly [ThemePref, string])[];
   const languageOptions = [
     ["system", t.followSystem],
     ["zh-Hans", "简体中文"],
     ["en", "English"],
   ] as const satisfies readonly (readonly [LanguagePref, string])[];
-  const languageName =
-    languageOptions.find(([value]) => value === prefs.language)?.[1] ?? t.followSystem;
+  const [showSettings, setShowSettings] = useState(false);
+  const [launchAtLogin, setLaunchAtLogin] = useState(false);
   const [hosts, setHosts] = useState<HostProfile[]>([]);
   const [selectedHostId, setSelectedHostId] = useState<string | null>(null);
   const [telemetryMap, setTelemetryMap] = useState<Record<string, HostTelemetry>>({});
@@ -142,6 +170,20 @@ export function App() {
   const [ruleModal, setRuleModal] = useState<RuleModal>(null);
   const [confirm, setConfirm] = useState<Confirm>(null);
   const updater = useUpdater(t);
+
+  // Read on every visit: the registry entry can change outside the app.
+  useEffect(() => {
+    if (showSettings) void invoke<boolean>("get_launch_at_login").then(setLaunchAtLogin);
+  }, [showSettings]);
+
+  const toggleLaunchAtLogin = async () => {
+    try {
+      await invoke("set_launch_at_login", { enabled: !launchAtLogin });
+      setLaunchAtLogin(!launchAtLogin);
+    } catch (err) {
+      setErrorMsg(t.launchAtLoginFailed(String(err)));
+    }
+  };
 
   // Window-level so Escape still works after focus falls to <body> (e.g. the confirm dialog unmounted).
   useEffect(() => {
@@ -276,6 +318,7 @@ export function App() {
       await invoke("upsert_host", { profile, password: hostForm.password || null });
       setHostModal(null);
       setSelectedHostId(profile.id);
+      setShowSettings(false);
       await refresh();
     } catch (err) {
       setErrorMsg(String(err));
@@ -315,7 +358,11 @@ export function App() {
     }
   };
 
-  const handleConfirmDelete = async () => {
+  const logoffStatus = selectedTel?.logoff.status;
+  const canLogoff =
+    logoffStatus === "available" || logoffStatus === "failed" || logoffStatus === "timed_out";
+
+  const handleConfirm = async () => {
     const c = confirm;
     if (!c || !selectedHost) return;
     // Close first: the error banner sits behind the modals.
@@ -326,6 +373,8 @@ export function App() {
       if (c.kind === "host") {
         await invoke("delete_host", { hostId: c.host.id });
         await refresh(); // selection falls back to the first remaining host
+      } else if (c.kind === "logoff") {
+        await invoke("logoff_host", { hostId: c.host.id });
       } else {
         await saveRules(selectedHost.id, selectedHost.rules.filter((r) => r.id !== c.rule.id));
       }
@@ -374,8 +423,11 @@ export function App() {
               <button
                 key={host.id}
                 type="button"
-                className={`host-item ${selectedHost?.id === host.id ? "selected" : ""}`}
-                onClick={() => setSelectedHostId(host.id)}
+                className={`host-item ${!showSettings && selectedHost?.id === host.id ? "selected" : ""}`}
+                onClick={() => {
+                  setSelectedHostId(host.id);
+                  setShowSettings(false);
+                }}
               >
                 <div className="host-item-meta">
                   <span className="host-name">{host.name}</span>
@@ -393,48 +445,19 @@ export function App() {
         </div>
 
         <div className="sidebar-footer">
-          <div className="pref-row">
-            <div className="segmented" role="group" aria-label={t.appearance}>
-              {themeOptions.map(([value, label, icon]) => (
-                <button
-                  key={value}
-                  type="button"
-                  aria-pressed={prefs.theme === value}
-                  aria-label={`${t.appearance}: ${label}`}
-                  title={`${t.appearance}: ${label}`}
-                  className={prefs.theme === value ? "segment selected" : "segment"}
-                  onClick={() =>
-                    void setPrefs(prefs.language, value).catch((err) => setErrorMsg(String(err)))
-                  }
-                >
-                  {icon}
-                </button>
-              ))}
-            </div>
-            {/* Native <select> stretched invisibly over the globe label: keeps the OS dropdown and keyboard access. */}
-            <label className="lang-menu" title={`${t.language}: ${languageName}`}>
-              <svg viewBox="0 0 16 16" aria-hidden="true">
-                <circle cx="8" cy="8" r="6.25" />
-                <path d="M1.75 8h12.5M8 1.75c-3.5 3.6-3.5 8.9 0 12.5M8 1.75c3.5 3.6 3.5 8.9 0 12.5" />
-              </svg>
-              <span aria-hidden="true">{languageName}</span>
-              <select
-                aria-label={t.language}
-                value={prefs.language}
-                onChange={(e) =>
-                  void setPrefs(e.target.value as LanguagePref, prefs.theme).catch((err) =>
-                    setErrorMsg(String(err))
-                  )
-                }
-              >
-                {languageOptions.map(([value, label]) => (
-                  <option key={value} value={value}>
-                    {label}
-                  </option>
-                ))}
-              </select>
-            </label>
-          </div>
+          <button
+            type="button"
+            className={`settings-button ${showSettings ? "selected" : ""}`}
+            aria-current={showSettings ? "page" : undefined}
+            onClick={() => setShowSettings(true)}
+          >
+            <svg className="icon" viewBox="0 0 16 16" aria-hidden="true">
+              <path d="M2 4.5h5.5M11.5 4.5H14M2 11.5h2.5M8.5 11.5H14" />
+              <circle cx="9.5" cy="4.5" r="2" />
+              <circle cx="6.5" cy="11.5" r="2" />
+            </svg>
+            {t.settings}
+          </button>
           <VersionButton u={updater} t={t} />
         </div>
       </aside>
@@ -449,7 +472,73 @@ export function App() {
           </div>
         )}
 
-        {!selectedHost || !selectedTel ? (
+        {showSettings ? (
+          <>
+            <h1>{t.settings}</h1>
+            <section className="settings-group">
+              <h2>{t.general}</h2>
+              <div className="card-surface setting-row">
+                <svg className="icon" viewBox="0 0 16 16" aria-hidden="true">
+                  <path d="M8 1.75v6M4.75 3.6a5.75 5.75 0 1 0 6.5 0" />
+                </svg>
+                <span>{t.launchAtLogin}</span>
+                <button
+                  type="button"
+                  role="switch"
+                  className="switch"
+                  aria-checked={launchAtLogin}
+                  aria-label={t.launchAtLogin}
+                  onClick={() => void toggleLaunchAtLogin()}
+                />
+              </div>
+            </section>
+            <section className="settings-group">
+              <h2>{t.appearanceAndLanguage}</h2>
+              <label className="card-surface setting-row">
+                <svg className="icon" viewBox="0 0 16 16" aria-hidden="true">
+                  <circle cx="8" cy="8" r="5.75" />
+                  <path d="M8 2.25a5.75 5.75 0 0 1 0 11.5z" fill="currentColor" />
+                </svg>
+                <span>{t.appearance}</span>
+                <select
+                  value={prefs.theme}
+                  onChange={(e) =>
+                    void setPrefs(prefs.language, e.target.value as ThemePref).catch((err) =>
+                      setErrorMsg(String(err))
+                    )
+                  }
+                >
+                  {themeOptions.map(([value, label]) => (
+                    <option key={value} value={value}>
+                      {label}
+                    </option>
+                  ))}
+                </select>
+              </label>
+              <label className="card-surface setting-row">
+                <svg className="icon" viewBox="0 0 16 16" aria-hidden="true">
+                  <circle cx="8" cy="8" r="6.25" />
+                  <path d="M1.75 8h12.5M8 1.75c-3.5 3.6-3.5 8.9 0 12.5M8 1.75c3.5 3.6 3.5 8.9 0 12.5" />
+                </svg>
+                <span>{t.language}</span>
+                <select
+                  value={prefs.language}
+                  onChange={(e) =>
+                    void setPrefs(e.target.value as LanguagePref, prefs.theme).catch((err) =>
+                      setErrorMsg(String(err))
+                    )
+                  }
+                >
+                  {languageOptions.map(([value, label]) => (
+                    <option key={value} value={value}>
+                      {label}
+                    </option>
+                  ))}
+                </select>
+              </label>
+            </section>
+          </>
+        ) : !selectedHost || !selectedTel ? (
           <div className="empty-state">
             <h1>{t.emptyTitle}</h1>
             <p className="text-secondary empty-body">{t.emptyBody}</p>
@@ -482,6 +571,17 @@ export function App() {
                 >
                   {t.edit}
                 </button>
+                {selectedTel.state.state === "connected" && (
+                  <button
+                    className="btn"
+                    type="button"
+                    disabled={!canLogoff}
+                    title={logoffStatus === "unsupported" ? t.logoffUnsupported : undefined}
+                    onClick={() => setConfirm({ kind: "logoff", host: selectedHost })}
+                  >
+                    {logoffStatus === "pending" ? t.logoffPending : t.logoff}
+                  </button>
+                )}
                 {isRunning ? (
                   <button
                     className="btn"
@@ -507,6 +607,18 @@ export function App() {
                 )}
               </div>
             </header>
+
+            {selectedTel.state.state === "connected" &&
+              (selectedTel.logoff.status === "failed" || selectedTel.logoff.status === "timed_out") && (
+                <div className="banner banner-danger" role="alert">
+                  <div>
+                    <strong>{t.logoffFailedTitle}</strong>
+                    <div className="text-secondary banner-sub">
+                      {selectedTel.logoff.status === "failed" ? selectedTel.logoff.reason : t.logoffTimedOut}
+                    </div>
+                  </div>
+                </div>
+              )}
 
             {selectedTel.state.state === "yielded" && (
               <div className="banner banner-warning">
@@ -895,16 +1007,10 @@ export function App() {
 
       {confirm && (
         <ConfirmDialog
-          title={confirm.kind === "host" ? t.confirmHostTitle : t.confirmRuleTitle}
-          message={
-            confirm.kind === "host"
-              ? t.confirmHostMessage(confirm.host.name, confirm.host.host, confirm.host.port)
-              : t.confirmRuleMessage(confirm.rule.name, confirm.rule.bind_addr, confirm.rule.bind_port)
-          }
+          {...confirmText(confirm, t)}
           cancelLabel={t.cancel}
-          confirmLabel={t.delete}
           onCancel={() => setConfirm(null)}
-          onConfirm={() => void handleConfirmDelete()}
+          onConfirm={() => void handleConfirm()}
         />
       )}
 
