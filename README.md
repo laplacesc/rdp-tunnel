@@ -148,13 +148,14 @@ allow_all = false
 
 ## Publish a Release
 
-Bump the version everywhere (`Cargo.toml`, `apps/windows/package.json`, `apps/windows/src-tauri/Cargo.toml`, `apps/windows/src-tauri/tauri.conf.json`, `scripts/build-macos-app.sh`, plus both `Cargo.lock` files and `package-lock.json`), push to `main`, then push an annotated tag. CI builds every macOS and Windows package, writes `SHA256SUMS.txt`, and creates the GitHub Release:
+Bump the version everywhere (`Cargo.toml`, `apps/windows/package.json`, `apps/windows/src-tauri/Cargo.toml`, `apps/windows/src-tauri/tauri.conf.json`, `scripts/build-macos-app.sh`, plus both `Cargo.lock` files and `package-lock.json`), write `docs/releases/<tag>.md`, push to `main`, then push the tag. CI builds every macOS and Windows package, writes `SHA256SUMS.txt`, and creates the GitHub Release:
 ```bash
-# notes.md: first line is the tag subject; the body after a blank line (Markdown) becomes the release notes, CI appends the downloads table
-git tag -a v1.0.3 --cleanup=verbatim -F notes.md
+# docs/releases/v1.0.3.md: the first line "# v1.0.3 — YYYY-MM-DD" becomes the Release title, the whole file becomes the notes
+node scripts/check-release-notes.mjs v1.0.3
+git tag v1.0.3
 git push origin v1.0.3
 ```
-CI fails without publishing if the tag does not match the `Cargo.toml` version. Suffixed tags such as `v1.0.3-rc1` publish as a Pre-release and never become Latest.
+CI fails without publishing if the tag does not match the `Cargo.toml` version, or if the notes are missing or do not follow the [template](https://githubstart.com/zh-Hans/guides/github-release-notes-template/). Suffixed tags such as `v1.0.3-rc1` publish as a Pre-release and never become Latest.
 
 ## Real-Host Spike Verification Checklist (Task 2.3)
 
