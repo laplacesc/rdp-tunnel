@@ -22,7 +22,7 @@
 
 ## 5. Windows controller
 
-- [ ] 5.1 Add and register the `logoff_host` Tauri command in `apps/windows/src-tauri/src/main.rs`; verify that it compiles in the Windows CI job
+- [x] 5.1 Add and register the `logoff_host` Tauri command in `apps/windows/src-tauri/src/main.rs`; verify that it compiles in the Windows CI job
 - [x] 5.2 Add the same action, states and texts in `App.tsx`, `types.ts`, `i18n.ts` and `demo.ts`, using the same terms as macOS; verify with `npm run build` and by checking the same states in the demo UI
 
 ## 6. Integration

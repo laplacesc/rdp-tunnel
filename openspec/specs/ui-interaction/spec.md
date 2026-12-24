@@ -7,22 +7,26 @@ Defines interaction conventions shared by the macOS and Windows desktop controll
 ## Requirements
 
 ### Requirement: Buttons carry a text label
-Every button in the management window and its sheets SHALL show a visible text label, optionally with an icon. Only these may be icon-only: closing or dismissing a banner or sheet, window chrome controls, and the theme segmented control. Each icon-only control SHALL have an accessibility label and a hover tooltip in the selected language.
+Every button in the management window, its sheets and the settings surface SHALL show a visible text label, optionally with an icon. Only these may be icon-only: closing or dismissing a banner or sheet, and window chrome controls. Each icon-only control SHALL have an accessibility label and a hover tooltip in the selected language.
 
 #### Scenario: Rule row actions are labeled
 - **WHEN** the user views a forwarding rule row on either controller
 - **THEN** the row's action button reads "编辑" / "Edit" as text, and no row button is an unlabeled pencil or trash icon
 
 #### Scenario: Icon-only exception is still named
-- **WHEN** a screen reader focuses the theme segmented control's dark option
-- **THEN** it announces the localized name for Dark, and hovering shows the same name as a tooltip
+- **WHEN** a screen reader focuses the button that dismisses an error banner in the macOS popover
+- **THEN** it announces the localized name for Dismiss, and hovering shows the same name as a tooltip
+
+#### Scenario: Theme options are readable as text
+- **WHEN** the user views the Appearance setting on either controller
+- **THEN** its options read "跟随系统", "浅色" and "深色" / "Follow System", "Light" and "Dark" as text
 
 ### Requirement: Destructive actions live in the editor, not beside common actions
-Deleting a host or a forwarding rule SHALL only be available from the bottom of that item's editor sheet. It SHALL be in red, state its consequence on one line, and be separated from Save and Cancel. The host detail header and rule rows SHALL NOT contain a delete action.
+Deleting a host or a forwarding rule SHALL only be available from the bottom of that item's editor sheet. It SHALL be in red, state its consequence on one line, and be separated from Save and Cancel. The host detail header and rule rows SHALL NOT contain a delete action. Signing out the remote session acts on the live connection rather than on saved configuration, so it SHALL be in the host detail header.
 
 #### Scenario: Header has no delete button
 - **WHEN** the user views a host's detail header on either controller
-- **THEN** the header offers Edit and Connect or Disconnect, and no Delete button
+- **THEN** the header offers Edit, Connect or Disconnect, and, while connected, Sign Out, and no Delete button
 
 #### Scenario: Deleting a host from its editor
 - **WHEN** the user opens a host's editor sheet

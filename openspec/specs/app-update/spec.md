@@ -7,15 +7,19 @@ Defines how the macOS and Windows desktop controllers show their version, find n
 ## Requirements
 
 ### Requirement: Version button in the sidebar footer
-Both controllers SHALL show the running version as `v<major>.<minor>.<patch>` at the bottom-left of the management window's sidebar, below the theme and language controls. The version text SHALL be a button whose tooltip reads "检查更新" / "Check for Updates" and whose accessibility label starts with that text followed by the running version, and names the newer version when one is available. The displayed version SHALL be the same value the update check compares against.
+Both controllers SHALL show the running version as `v<major>.<minor>.<patch>` at the right end of the management window's one-row sidebar footer, beside the Settings button. The version text SHALL be a button whose tooltip reads "检查更新" / "Check for Updates" and whose accessibility label starts with that text followed by the running version, and names the newer version when one is available. The displayed version SHALL be the same value the update check compares against.
 
 #### Scenario: Version is visible on launch
 - **WHEN** the user opens the management window of controller version 1.1.1
-- **THEN** the sidebar footer shows "v1.1.1" at the bottom-left, and hovering it shows "检查更新"
+- **THEN** the sidebar footer shows "v1.1.1" at its right end, and hovering it shows "检查更新"
 
 #### Scenario: Version replaces the old footer text
 - **WHEN** the user views the sidebar footer on either controller
 - **THEN** the text "rdptun v1 · IronRDP" is no longer shown
+
+#### Scenario: Long status text at minimum sidebar width
+- **WHEN** the sidebar is at its minimum width and the button shows "检查失败：无法连接 GitHub"
+- **THEN** the text is truncated on one line, its tooltip carries the full text, and the Settings button stays fully visible
 
 ### Requirement: Manual update check
 Activating the version button SHALL query the latest stable release and show the outcome inline in the button: "正在检查…" with a spinner while running, "已是最新版本" for 3 seconds when no newer version exists, or a one-line failure reason for 5 seconds. A network failure SHALL be retried once after a short pause before it is reported, and SHALL be reported as a short message whose tooltip carries what to check and the raw error. If a newer version exists, the update dialog SHALL open. While a check or download is running the button SHALL NOT start another check.
