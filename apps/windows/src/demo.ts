@@ -2,6 +2,7 @@
 // Uses documentation addresses (RFC 5737) and no real hosts or accounts.
 import { mockIPC } from "@tauri-apps/api/mocks";
 import { emit } from "@tauri-apps/api/event";
+import { version } from "../package.json";
 import type { ReleaseInfo } from "./update";
 import type { HostProfile, HostTelemetry, LogEntry, LogoffStatus } from "./types";
 import type { UiPrefs } from "./i18n";
@@ -112,11 +113,11 @@ const logs: LogEntry[] = [
 }));
 
 const demoRelease: ReleaseInfo = {
-  version: "1.3.0",
+  version: "1.4.0",
   published_at: "2026-12-20T08:00:00Z",
   notes:
     "- 修复诊断日志展开后无法滚动、底部被截断\n- 控制端左下角显示版本号，可检查更新\n- 后台每日自动检查新版本并在版本号上提示\n- 下载更新前校验 SHA-256",
-  html_url: "https://github.com/laplacesc/rdp-tunnel/releases/tag/v1.3.0",
+  html_url: "https://github.com/laplacesc/rdp-tunnel/releases/tag/v1.4.0",
   asset_name: "rdp-tunnel-windows.exe",
   asset_url: "https://example.invalid/rdp-tunnel-windows.exe",
   asset_size: 20 * 1048576,
@@ -165,7 +166,7 @@ export function installDemoBackend() {
         case "recent_logs":
           return logs;
         case "app_version":
-          return "1.2.1";
+          return version;
         case "check_for_update":
           return sleep(800).then(() => (hasUpdate ? demoRelease : null));
         case "download_update":
