@@ -1107,6 +1107,7 @@ mod tests {
         let mut rig = LogoffRig::start(proto::CAP_LOGOFF).await;
         rig.wait_status(LogoffStatus::Available).await;
         rig.control.request_logoff();
+        rig.wait_status(LogoffStatus::Pending).await;
         rig.send(proto::Frame::LogoffResult { result: Err("denied".into()) });
         rig.wait_status(LogoffStatus::Failed { reason: "denied".into() }).await;
         assert_eq!(rig.control.logoff_intent(), LogoffIntent::None);
