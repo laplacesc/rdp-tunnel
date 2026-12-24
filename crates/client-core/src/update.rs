@@ -29,7 +29,7 @@ pub struct ReleaseInfo {
     /// `major.minor.patch`, no leading `v`.
     pub version: String,
     pub published_at: String,
-    /// Release body up to the fixed `## 下载` section, shown as plain text.
+    /// Release body, shown as plain text.
     pub notes: String,
     pub html_url: String,
     pub asset_name: String,
@@ -115,8 +115,7 @@ fn parse_release(json: &str, current: &str, asset: &str) -> Result<Option<Releas
     let (Some(bin), Some(sums)) = (find(asset), find(SUMS_NAME)) else {
         return Err(UpdateError::AssetMissing(asset.to_string()));
     };
-    let body = rel.body.unwrap_or_default().replace("\r\n", "\n");
-    let notes = body.split("\n## 下载").next().unwrap_or_default().trim().to_string();
+    let notes = rel.body.unwrap_or_default().replace("\r\n", "\n").trim().to_string();
     Ok(Some(ReleaseInfo {
         version: format!("{}.{}.{}", latest.0, latest.1, latest.2),
         published_at: rel.published_at.unwrap_or_default(),
@@ -285,15 +284,15 @@ mod tests {
     use super::*;
     use std::io::Cursor;
 
-    const RELEASE: &str = r#"{
+    const RELEASE: &str = r##"{
         "tag_name": "v1.2.0", "html_url": "https://github.com/laplacesc/rdp-tunnel/releases/tag/v1.2.0",
         "published_at": "2026-12-20T08:00:00Z", "prerelease": false, "draft": false,
-        "body": "- Fix log scrolling\r\n- Add update check\r\n\r\n## 下载\r\n\r\n| 文件 | 说明 |",
+        "body": "# v1.2.0 — 2026-12-20\r\n\r\n## 修复\r\n- Fix log scrolling\r\n\r\n## 贡献者\r\n@laplacesc\r\n",
         "assets": [
           {"name": "rdp-tunnel-windows.exe", "browser_download_url": "https://x/exe", "size": 3},
           {"name": "SHA256SUMS.txt", "browser_download_url": "https://x/sums", "size": 100}
         ]
-    }"#;
+    }"##;
 
     #[test]
     fn versions_compare_numerically_and_reject_suffixes() {
@@ -309,7 +308,7 @@ mod tests {
     fn release_newer_is_offered_with_trimmed_notes() {
         let info = parse_release(RELEASE, "1.1.1", "rdp-tunnel-windows.exe").unwrap().unwrap();
         assert_eq!(info.version, "1.2.0");
-        assert_eq!(info.notes, "- Fix log scrolling\n- Add update check");
+        assert_eq!(info.notes, "# v1.2.0 — 2026-12-20\n\n## 修复\n- Fix log scrolling\n\n## 贡献者\n@laplacesc");
         assert_eq!(info.asset_url, "https://x/exe");
         assert_eq!(info.sums_url, "https://x/sums");
     }
