@@ -1,7 +1,12 @@
-<p align="center"><img src="design/app-icon.svg" width="128" height="128" alt="RDP Tunnel Desktop 图标" /></p>
-<h1 align="center">RDP Tunnel Desktop</h1>
+# RDP Tunnel Desktop _(rdp-tunnel)_
 
-<p align="center"><a href="README.md">English</a> | 简体中文</p>
+<p align="center"><img src="design/app-icon.svg" width="128" height="128" alt="RDP Tunnel Desktop 图标" /></p>
+
+[![standard-readme compliant](https://img.shields.io/badge/readme%20style-standard-brightgreen.svg)](https://github.com/RichardLitt/standard-readme)
+
+跨平台桌面应用，通过 RDP 静态虚拟通道提供无界面的 TCP 与 SOCKS5 转发
+
+[English](README.md) | 简体中文
 
 基于 RDP 静态虚拟通道（`rdptun`）的独立跨平台桌面应用，提供无界面（headless）的 TCP 端口转发和 SOCKS5 代理，**完全不依赖 FreeRDP 或系统自带的 RDP 客户端**。
 
@@ -10,7 +15,21 @@
 - **Windows 桌面应用**（`apps/windows`）：Tauri 2 系统托盘应用 + React 管理控制台，点击侧边栏底部的「设置」可更改「登录时启动」「外观」和「语言」，托盘菜单随语言切换。登录时启动只进入系统托盘，不弹出窗口。同样静态链接 VC 运行库，无需安装 Visual C++ 运行库。
 - **Windows 目标端 Agent**（`crates/win-agent`）：独立单文件程序（`win-agent.exe`，无需管理员权限，静态链接 VC 运行库，不依赖 `vcruntime140.dll`），使用 Win32 `WTSVirtualChannelOpenEx("rdptun")`，带有按会话的单例互斥锁、WTS 会话通知、Win32 托盘图标、`HKCU\...\Run` 开机自启，以及支持热重载的 `agent.toml` 出口白名单策略。
 
-## 截图
+## 目录
+
+- [背景](#背景)
+- [安装](#安装)
+- [使用](#使用)
+- [发布新版本](#发布新版本)
+- [真机验证清单（Task 2.3）](#真机验证清单task-23)
+- [使用技巧与从 FreeRDP + RDPFlux（`~/.rdp-tunnel`）迁移](#使用技巧与从-freerdp--rdpfluxrdp-tunnel迁移)
+- [维护者](#维护者)
+- [贡献](#贡献)
+- [许可证](#许可证)
+
+## 背景
+
+### 截图
 
 <table>
   <tr>
@@ -32,7 +51,7 @@
   </tr>
 </table>
 
-## 架构
+### 架构
 
 ```
 macOS (SwiftUI + UniFFI) / Windows (Tauri 2)
@@ -49,15 +68,46 @@ Windows 目标主机
        └─ 异步 TCP 拨号 → 内网服务
 ```
 
-## 快速开始
+## 安装
 
-### 1. 运行单元测试与集成测试
+从[最新发布版本](https://github.com/laplacesc/rdp-tunnel/releases/latest)下载安装包，或用 GitHub CLI 下载并校验（macOS，Apple Silicon）：
+
 ```bash
-cargo test --workspace --exclude win-agent
-cargo test -p win-agent
+gh release download --repo laplacesc/rdp-tunnel -p RdpTunnelDesktop-macos-arm64.dmg -p SHA256SUMS.txt
+shasum -a 256 --check --ignore-missing SHA256SUMS.txt
 ```
 
-### 2. 运行无界面验证 CLI（`rdptun-cli`）
+| 文件 | 说明 |
+| --- | --- |
+| `RdpTunnelDesktop-macos-arm64.dmg` | macOS（Apple Silicon）安装镜像 |
+| `RdpTunnelDesktop-macos-arm64.zip` | macOS 应用压缩包 |
+| `rdp-tunnel-windows-x64.zip` / `rdp-tunnel-windows.exe` | Windows 控制端（x64） |
+| `win-agent-windows-x64.zip` / `win-agent.exe` | 被控端 win-agent（x64） |
+| `win-agent-windows-arm64.zip` | 被控端 win-agent（ARM64） |
+| `SHA256SUMS.txt` | 以上文件的 SHA-256 校验值 |
+
+macOS 应用未经公证，首次打开时请右键选择“打开”。
+
+### 构建 macOS 原生应用（`RdpTunnelDesktop.app`）
+
+```bash
+./scripts/build-macos-app.sh release
+open dist/RdpTunnelDesktop.app
+```
+
+### 构建 Windows Agent（`win-agent.exe`）
+
+在 Windows 上构建，或在 macOS 上通过 `cargo xwin` 交叉编译：
+```powershell
+cargo build -p win-agent --release --target x86_64-pc-windows-msvc
+# 可选：ARM64
+cargo build -p win-agent --release --target aarch64-pc-windows-msvc
+```
+
+## 使用
+
+### CLI
+
 `win-agent.exe` 在目标 Windows 会话内运行后：
 ```bash
 cargo run -p client-core --bin rdptun-cli -- \
@@ -70,25 +120,15 @@ cargo run -p client-core --bin rdptun-cli -- \
 ```
 CLI 通过 IronRDP 建立连接，注册 `rdptun` 静态虚拟通道，关闭视频输出，与 `win-agent` 完成 `HELLO` / `HELLO_ACK` 握手，并记录 `PING` / `PONG` 心跳。如果其他 RDP 客户端（例如 Microsoft Windows App）接管了该会话，CLI 会打印具体的 `ErrorInfo` 断开分类，便于验证 `OtherConnection -> Yielded` 流程。
 
-### 3. 构建 macOS 原生应用（`RdpTunnelDesktop.app`）
-```bash
-./scripts/build-macos-app.sh release
-open dist/RdpTunnelDesktop.app
-```
+### Windows Agent
 
-### 4. 构建并运行 Windows Agent（`win-agent.exe`）
-在 Windows 上构建，或在 macOS 上通过 `cargo xwin` 交叉编译：
-```powershell
-cargo build -p win-agent --release --target x86_64-pc-windows-msvc
-# 可选：ARM64
-cargo build -p win-agent --release --target aarch64-pc-windows-msvc
-```
 双击 `win-agent.exe` 会静默启动到 Windows 系统托盘，不显示控制台窗口（日志写入 `%APPDATA%\rdp-tunnel\win-agent.log`）。点击或右键托盘图标，可查看连接状态与活跃流数量、重新连接通道、打开 `agent.toml`、查看日志、切换 `Start with Windows`（`HKCU\...\Run`），通过 `Language` 子菜单切换托盘语言（跟随系统 / 简体中文 / English，保存在 `HKCU\Software\RdpTunnelAgent\Language`，不影响活跃连接），或正常退出。
 命令行参数：`--no-tray`（无托盘，日志输出到 stderr）、`--log-file <PATH>`、`--config <PATH>`、`--install-autostart`、`--remove-autostart`。
 
 主机已连接时，可在控制端主机详情页点击「注销」，由 Agent 注销远程 Windows 会话，远程桌面黑屏或无法操作时也可以尝试。注销会关闭远端所有程序，未保存的内容会丢失；之后隧道保持断开，不会自动重连。Agent 版本过旧时该按钮不可用，需要先更新 Agent；下次登录后要让隧道自动可用，请开启 Agent 的 `Start with Windows`。
 
-### 5. 配置 Windows Agent 出口策略（`agent.toml`）
+### Windows Agent 出口策略（`agent.toml`）
+
 `win-agent.exe` 读取 `%APPDATA%\rdp-tunnel\agent.toml`（保存后自动重载；在托盘菜单中选择 **Open Config** 时，若文件不存在会创建默认模板）：
 ```toml
 channel_name = "rdptun"
@@ -106,7 +146,8 @@ allow_metadata = false          # 拒绝 169.254.169.254 / 169.254.0.0/16
 allow_all = false
 ```
 
-### 6. 发布新版本
+## 发布新版本
+
 把各处版本号改成新版本（`Cargo.toml`、`apps/windows/package.json`、`apps/windows/src-tauri/Cargo.toml`、`apps/windows/src-tauri/tauri.conf.json`、`scripts/build-macos-app.sh`，以及两个 `Cargo.lock` 和 `package-lock.json`）并推送到 `main` 后，推送带注释的 tag。CI 会构建 macOS 与 Windows 全部安装包，生成 `SHA256SUMS.txt` 并创建 GitHub Release：
 ```bash
 # notes.md：第一行是 tag 标题，空一行后的正文（Markdown）作为发布说明，下载表格由 CI 自动追加
@@ -146,3 +187,21 @@ tag 与 `Cargo.toml` 版本号不一致时 CI 会直接失败，不会发布。`
   git -c http.proxy=socks5h://127.0.0.1:1080 ls-remote https://gitlab.internal.example:4433/<group>/<repo>.git
   ```
 - **macOS 上的非特权端口 / AirPlay 端口冲突**：请绑定非 root 的高位端口（例如用 `8088` 代替 `80`，用 `17000` 代替 macOS AirPlay 占用的 `7000`）。
+
+## 维护者
+
+[@laplacesc](https://github.com/laplacesc)
+
+## 贡献
+
+问题请提交到 [GitHub issues](https://github.com/laplacesc/rdp-tunnel/issues)。欢迎提交 PR。CI 会检查设计令牌是否为最新、运行测试，并构建 macOS 与 Windows 安装包。可在本地运行以下检查：
+
+```bash
+node scripts/gen-tokens.mjs --check
+cargo test --workspace --exclude win-agent
+cargo test -p win-agent
+```
+
+## 许可证
+
+[MIT](LICENSE) © laplacesc

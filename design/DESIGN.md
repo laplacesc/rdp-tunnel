@@ -81,7 +81,7 @@ Themes: Follow System (default), Light, Dark. Switching never interrupts running
 
 ## Screenshots
 
-`design/screenshots/` is shot from fake data (RFC 5737 addresses, user `demo`), never from real hosts or accounts. `README.md` uses the English images, `README.zh-CN.md` the Chinese ones (`-en` suffix):
+`design/screenshots/` is shot from fake data (RFC 5737 addresses, user `demo`), never from real hosts or accounts. `README.md` uses the English images, `README.zh.md` the Chinese ones (`-en` suffix):
 
 - macOS: `RDPTUN_DEMO=1` before launching the app (`open -n --env RDPTUN_DEMO=1 dist/RdpTunnelDesktop.app --args -AppleLanguages "(en)"`, or `"(zh-Hans)"`); data in `apps/macos/Sources/RdpTunnelApp/DemoData.swift`.
 - Windows: `npm run dev` in `apps/windows`, then open `http://localhost:1420/?demo&theme=light` (or `dark`; add `&lang=en` for English) at 1100×672; data in `apps/windows/src/demo.ts`, dev builds only.

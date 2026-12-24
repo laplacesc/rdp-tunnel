@@ -1,7 +1,12 @@
-<p align="center"><img src="design/app-icon.svg" width="128" height="128" alt="RDP Tunnel Desktop Icon" /></p>
-<h1 align="center">RDP Tunnel Desktop</h1>
+# RDP Tunnel Desktop _(rdp-tunnel)_
 
-<p align="center">English | <a href="README.zh-CN.md">简体中文</a></p>
+<p align="center"><img src="design/app-icon.svg" width="128" height="128" alt="RDP Tunnel Desktop Icon" /></p>
+
+[![standard-readme compliant](https://img.shields.io/badge/readme%20style-standard-brightgreen.svg)](https://github.com/RichardLitt/standard-readme)
+
+Cross-platform desktop app for headless TCP and SOCKS5 forwarding over RDP static virtual channels
+
+English | [简体中文](README.zh.md)
 
 Standalone cross-platform desktop application for headless TCP port forwarding and SOCKS5 proxying over an RDP Static Virtual Channel (`rdptun`) — **zero dependency on FreeRDP or system RDP clients**.
 
@@ -10,7 +15,21 @@ Built on pure-Rust [IronRDP](https://github.com/Devolutions/IronRDP) (`ironrdp-c
 - **Windows desktop app** (`apps/windows`): Tauri 2 system-tray app + React management console, with **Launch at Login**, **Appearance** and **Language** under **Settings** in the sidebar footer; the tray menu follows the selected language. A login start goes to the system tray without opening the window. The VC runtime is linked statically too, so no Visual C++ Redistributable is required.
 - **Windows target agent** (`crates/win-agent`): Standalone single-binary (`win-agent.exe`, no admin privileges required, VC runtime linked statically so `vcruntime140.dll` is not needed) using Win32 `WTSVirtualChannelOpenEx("rdptun")` with per-session singleton mutex, WTS session notifications, Win32 tray icon, `HKCU\...\Run` autostart, and hot-reloaded `agent.toml` egress allowlist policy.
 
-## Screenshots
+## Table of Contents
+
+- [Background](#background)
+- [Install](#install)
+- [Usage](#usage)
+- [Publish a Release](#publish-a-release)
+- [Real-Host Spike Verification Checklist (Task 2.3)](#real-host-spike-verification-checklist-task-23)
+- [Client Usage Tips & Migrating from FreeRDP + RDPFlux (`~/.rdp-tunnel`)](#client-usage-tips--migrating-from-freerdp--rdpflux-rdp-tunnel)
+- [Maintainers](#maintainers)
+- [Contributing](#contributing)
+- [License](#license)
+
+## Background
+
+### Screenshots
 
 <table>
   <tr>
@@ -32,7 +51,7 @@ Built on pure-Rust [IronRDP](https://github.com/Devolutions/IronRDP) (`ironrdp-c
   </tr>
 </table>
 
-## Architecture
+### Architecture
 
 ```
 macOS (SwiftUI + UniFFI) / Windows (Tauri 2)
@@ -49,15 +68,46 @@ Windows Target Host
        └─ Async TCP dialer → Intranet services
 ```
 
-## Quick Start
+## Install
 
-### 1. Run Unit & Integration Tests
+Download a package from the [latest release](https://github.com/laplacesc/rdp-tunnel/releases/latest), or fetch it with the GitHub CLI and verify the checksum (macOS, Apple Silicon):
+
 ```bash
-cargo test --workspace --exclude win-agent
-cargo test -p win-agent
+gh release download --repo laplacesc/rdp-tunnel -p RdpTunnelDesktop-macos-arm64.dmg -p SHA256SUMS.txt
+shasum -a 256 --check --ignore-missing SHA256SUMS.txt
 ```
 
-### 2. Run the Headless Spike CLI (`rdptun-cli`)
+| File | Description |
+| --- | --- |
+| `RdpTunnelDesktop-macos-arm64.dmg` | macOS (Apple Silicon) disk image |
+| `RdpTunnelDesktop-macos-arm64.zip` | macOS app archive |
+| `rdp-tunnel-windows-x64.zip` / `rdp-tunnel-windows.exe` | Windows client (x64) |
+| `win-agent-windows-x64.zip` / `win-agent.exe` | Target-side win-agent (x64) |
+| `win-agent-windows-arm64.zip` | Target-side win-agent (ARM64) |
+| `SHA256SUMS.txt` | SHA-256 checksums of the files above |
+
+The macOS app is not notarized; right-click it and choose "Open" the first time.
+
+### Build macOS Native App (`RdpTunnelDesktop.app`)
+
+```bash
+./scripts/build-macos-app.sh release
+open dist/RdpTunnelDesktop.app
+```
+
+### Build Windows Agent (`win-agent.exe`)
+
+On Windows (or cross-compile from macOS via `cargo xwin`):
+```powershell
+cargo build -p win-agent --release --target x86_64-pc-windows-msvc
+# Optional ARM64:
+cargo build -p win-agent --release --target aarch64-pc-windows-msvc
+```
+
+## Usage
+
+### CLI
+
 Once `win-agent.exe` is running inside the target Windows session:
 ```bash
 cargo run -p client-core --bin rdptun-cli -- \
@@ -70,25 +120,15 @@ cargo run -p client-core --bin rdptun-cli -- \
 ```
 It connects via IronRDP, registers the `rdptun` static virtual channel, suppresses video output, completes the `HELLO` / `HELLO_ACK` handshake with `win-agent`, and logs `PING` / `PONG` heartbeats. If another RDP client (e.g. Microsoft Windows App) takes over the session, it prints the exact `ErrorInfo` disconnect classification so you can verify `OtherConnection -> Yielded`.
 
-### 3. Build macOS Native App (`RdpTunnelDesktop.app`)
-```bash
-./scripts/build-macos-app.sh release
-open dist/RdpTunnelDesktop.app
-```
+### Windows Agent
 
-### 4. Build & Run Windows Agent (`win-agent.exe`)
-On Windows (or cross-compile from macOS via `cargo xwin`):
-```powershell
-cargo build -p win-agent --release --target x86_64-pc-windows-msvc
-# Optional ARM64:
-cargo build -p win-agent --release --target aarch64-pc-windows-msvc
-```
 Double-clicking `win-agent.exe` launches silently into the Windows system tray with no console window (logs are written to `%APPDATA%\rdp-tunnel\win-agent.log`). Click or right-click the tray icon to view connection status / active streams, reconnect the channel, open `agent.toml`, view logs, toggle `Start with Windows` (`HKCU\...\Run`), switch the tray language from the `Language` submenu (Follow System / 简体中文 / English, stored in `HKCU\Software\RdpTunnelAgent\Language`, active streams unaffected), or exit cleanly.
 CLI overrides: `--no-tray` (headless + echo logs to stderr), `--log-file <PATH>`, `--config <PATH>`, `--install-autostart`, `--remove-autostart`.
 
 While a host is connected, click **Sign Out** on its detail page in the console to have the agent sign out of the remote Windows session. This is also worth trying when the remote desktop shows a black screen or stops responding. Signing out closes every program on the remote host and discards unsaved work; the tunnel then stays disconnected and does not reconnect automatically. The button is unavailable if the agent is too old; update the agent first. To have the tunnel available automatically after the next sign-in, turn on `Start with Windows` in the agent.
 
-### 5. Configure Windows Agent Egress Policy (`agent.toml`)
+### Windows Agent Egress Policy (`agent.toml`)
+
 `win-agent.exe` reads `%APPDATA%\rdp-tunnel\agent.toml` (auto-reloaded on save; selecting **Open Config** in the tray menu creates a default template if absent):
 ```toml
 channel_name = "rdptun"
@@ -106,7 +146,8 @@ allow_metadata = false          # denies 169.254.169.254 / 169.254.0.0/16
 allow_all = false
 ```
 
-### 6. Publish a Release
+## Publish a Release
+
 Bump the version everywhere (`Cargo.toml`, `apps/windows/package.json`, `apps/windows/src-tauri/Cargo.toml`, `apps/windows/src-tauri/tauri.conf.json`, `scripts/build-macos-app.sh`, plus both `Cargo.lock` files and `package-lock.json`), push to `main`, then push an annotated tag. CI builds every macOS and Windows package, writes `SHA256SUMS.txt`, and creates the GitHub Release:
 ```bash
 # notes.md: first line is the tag subject; the body after a blank line (Markdown) becomes the release notes, CI appends the downloads table
@@ -146,3 +187,21 @@ Run against a real Windows host before production rollout:
   git -c http.proxy=socks5h://127.0.0.1:1080 ls-remote https://gitlab.internal.example:4433/<group>/<repo>.git
   ```
 - **Non-privileged / AirPlay port conflicts on macOS**: Bind non-root high ports (e.g. `8088` instead of `80`, `17000` instead of macOS AirPlay's `7000`).
+
+## Maintainers
+
+[@laplacesc](https://github.com/laplacesc)
+
+## Contributing
+
+Ask questions in [GitHub issues](https://github.com/laplacesc/rdp-tunnel/issues). Pull requests are accepted. CI checks that the design tokens are up to date, runs the tests and builds the macOS and Windows packages. Run the checks locally:
+
+```bash
+node scripts/gen-tokens.mjs --check
+cargo test --workspace --exclude win-agent
+cargo test -p win-agent
+```
+
+## License
+
+[MIT](LICENSE) © laplacesc
