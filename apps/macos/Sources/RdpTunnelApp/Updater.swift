@@ -225,7 +225,7 @@ final class Updater: ObservableObject {
     private static let demoRelease = FfiReleaseInfo(
         version: "1.4.0",
         publishedAt: "2026-12-20T08:00:00Z",
-        notes: "- 修复诊断日志展开后无法滚动、底部被截断\n- 控制端左下角显示版本号，可检查更新\n- 后台每日自动检查新版本并在版本号上提示\n- 下载更新前校验 SHA-256",
+        notes: "# v1.4.0 — 2026-12-20\n\n## 重点变化\n- 控制端左下角显示版本号，可检查更新\n- 后台每日自动检查新版本并在版本号上提示\n- 下载更新前校验 `SHA-256`\n\n## 修复\n- 修复诊断日志展开后无法滚动、底部被截断\n\n## 贡献者\n感谢 @laplacesc 的贡献。查看 [完整变更日志](https://github.com/laplacesc/rdp-tunnel/compare/v1.3.0...v1.4.0)。",
         htmlUrl: "https://github.com/laplacesc/rdp-tunnel/releases/tag/v1.4.0",
         assetName: "RdpTunnelDesktop-macos-arm64.zip",
         assetUrl: "https://example.invalid/RdpTunnelDesktop-macos-arm64.zip",

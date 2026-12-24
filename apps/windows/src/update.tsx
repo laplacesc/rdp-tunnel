@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState } from "react";
+import { useEffect, useRef, useState, type ReactNode } from "react";
 import { invoke } from "@tauri-apps/api/core";
 import { listen } from "@tauri-apps/api/event";
 import type { Messages } from "./i18n";
@@ -177,6 +177,54 @@ export function VersionButton(props: { u: Updater; t: Messages }) {
   );
 }
 
+function inlineMarkdown(text: string): ReactNode[] {
+  // The single capture group puts every match at an odd index.
+  return text.split(/(`[^`]+`|\*\*.+?\*\*|\[[^\]]+\]\(https:\/\/[^)\s]+\))/).map((part, i) => {
+    if (i % 2 === 0) return part;
+    if (part[0] === "`") return <code key={i}>{part.slice(1, -1)}</code>;
+    if (part[0] === "*") return <strong key={i}>{inlineMarkdown(part.slice(2, -2))}</strong>;
+    const split = part.indexOf("](");
+    return (
+      <a key={i} className="link" href={part.slice(split + 2, -1)} target="_blank" rel="noreferrer">
+        {inlineMarkdown(part.slice(1, split))}
+      </a>
+    );
+  });
+}
+
+/** shortcut: renders only what the Release template uses (headings, bullets, code, bold, links); use a library if notes need more. */
+function ReleaseNotes({ notes }: { notes: string }) {
+  const blocks: ReactNode[] = [];
+  let items: ReactNode[] = [];
+  const flush = () => {
+    if (items.length > 0) blocks.push(<ul key={blocks.length}>{items}</ul>);
+    items = [];
+  };
+  for (const line of notes.split("\n")) {
+    const bullet = /^(\s*)[-*] +(.+)/.exec(line);
+    if (bullet) {
+      items.push(
+        <li key={items.length} style={{ marginLeft: bullet[1].length * 8 }}>
+          {inlineMarkdown(bullet[2])}
+        </li>,
+      );
+      continue;
+    }
+    if (!line.trim()) continue;
+    flush();
+    const heading = /^#{1,6} +(.+)/.exec(line);
+    blocks.push(
+      heading ? (
+        <h3 key={blocks.length}>{inlineMarkdown(heading[1])}</h3>
+      ) : (
+        <p key={blocks.length}>{inlineMarkdown(line)}</p>
+      ),
+    );
+  }
+  flush();
+  return <div className="update-notes">{blocks}</div>;
+}
+
 export function UpdateDialog(props: {
   u: Updater;
   t: Messages;
@@ -200,7 +248,7 @@ export function UpdateDialog(props: {
           <h2 id="update-title">{t.update.title(info.version)}</h2>
           <p className="text-secondary caption">{t.update.current(u.version, info.published_at.slice(0, 10))}</p>
         </div>
-        {info.notes && <div className="update-notes">{info.notes}</div>}
+        {info.notes && <ReleaseNotes notes={info.notes} />}
         <a className="link caption" href={info.html_url} target="_blank" rel="noreferrer">
           {t.update.viewOnGitHub} ↗
         </a>

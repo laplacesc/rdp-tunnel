@@ -71,6 +71,42 @@ struct VersionButton: View {
     }
 }
 
+/// shortcut: block level covers only headings and bullets, as in the Release template; use a library if notes need more.
+private struct ReleaseNotes: View {
+    let notes: String
+
+    var body: some View {
+        VStack(alignment: .leading, spacing: 4) {
+            ForEach(Array(notes.components(separatedBy: "\n").enumerated()), id: \.offset) { index, line in
+                let text = line.trimmingCharacters(in: .whitespaces)
+                let heading = text.drop { $0 == "#" }
+                if text.hasPrefix("#"), heading.hasPrefix(" ") {
+                    inline(heading)
+                        .fontWeight(.semibold)
+                        .padding(.top, index == 0 ? 0 : 8)
+                        .accessibilityAddTraits(.isHeader)
+                } else if text.hasPrefix("- ") || text.hasPrefix("* ") {
+                    HStack(alignment: .firstTextBaseline, spacing: 6) {
+                        Text("•").accessibilityHidden(true)
+                        inline(text.dropFirst(2))
+                    }
+                    .padding(.leading, CGFloat(line.prefix { $0 == " " }.count) * 6)
+                } else if !text.isEmpty {
+                    inline(text[...])
+                }
+            }
+        }
+        .font(.system(size: 12))
+        .textSelection(.enabled)
+    }
+
+    private func inline(_ source: Substring) -> Text {
+        let source = source.trimmingCharacters(in: .whitespaces)
+        let options = AttributedString.MarkdownParsingOptions(interpretedSyntax: .inlineOnlyPreservingWhitespace)
+        return Text((try? AttributedString(markdown: source, options: options)) ?? AttributedString(source))
+    }
+}
+
 struct UpdateSheet: View {
     @ObservedObject var updater: Updater
     @EnvironmentObject var store: TunnelStore
@@ -98,9 +134,7 @@ struct UpdateSheet: View {
 
             if !info.notes.isEmpty {
                 ScrollView {
-                    Text(info.notes)
-                        .font(.system(size: 12))
-                        .textSelection(.enabled)
+                    ReleaseNotes(notes: info.notes)
                         .frame(maxWidth: .infinity, alignment: .leading)
                         .padding(10)
                 }

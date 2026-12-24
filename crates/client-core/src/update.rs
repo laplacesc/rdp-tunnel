@@ -29,7 +29,7 @@ pub struct ReleaseInfo {
     /// `major.minor.patch`, no leading `v`.
     pub version: String,
     pub published_at: String,
-    /// Release body, shown as plain text.
+    /// Release body, Markdown.
     pub notes: String,
     pub html_url: String,
     pub asset_name: String,

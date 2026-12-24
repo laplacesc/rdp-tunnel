@@ -63,7 +63,7 @@ Each controller SHALL check for updates once shortly after launch and then every
 - **THEN** the update dialog for the badged version opens after a fresh check confirms it
 
 ### Requirement: Update dialog
-The update dialog SHALL show the title "发现新版本 v<new>", the current version and the release date, the release notes from the release body in a scrollable area, and a link "在 GitHub 查看" to the release page. When hosts are connected it SHALL state how many will be disconnected. It SHALL offer "稍后再说" and the primary "下载并更新". "稍后再说" SHALL close the dialog and keep the badge.
+The update dialog SHALL show the title "发现新版本 v<new>", the current version and the release date, the release notes from the release body rendered as Markdown (headings, bullet lists, inline code, bold and links) in a scrollable area, and a link "在 GitHub 查看" to the release page. When hosts are connected it SHALL state how many will be disconnected. It SHALL offer "稍后再说" and the primary "下载并更新". "稍后再说" SHALL close the dialog and keep the badge.
 
 #### Scenario: Later keeps the hint
 - **WHEN** the user clicks "稍后再说"
@@ -72,6 +72,10 @@ The update dialog SHALL show the title "发现新版本 v<new>", the current ver
 #### Scenario: Connected hosts warning
 - **WHEN** the dialog opens while 2 hosts are connected
 - **THEN** it shows a caution line "更新会断开 2 个已连接的主机"
+
+#### Scenario: Markdown release notes
+- **WHEN** the release body contains `## 修复`, a `- ` bullet and a `[text](https://…)` link
+- **THEN** the dialog shows a heading, a bulleted item and a clickable link without the Markdown markers, and any HTML in the body appears as literal text
 
 #### Scenario: Long release notes
 - **WHEN** the release body is longer than the notes area

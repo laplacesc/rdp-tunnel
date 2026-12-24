@@ -810,10 +810,27 @@ h2 {
   background: var(--surface-log);
   border: 1px solid var(--stroke-divider);
   border-radius: var(--radius-control);
-  white-space: pre-wrap;
   overflow-wrap: anywhere;
   font-size: 13px;
   line-height: 1.5;
+}
+
+.update-notes h3 {
+  font-size: 13px;
+  font-weight: 600;
+}
+
+.update-notes * + h3 {
+  margin-top: var(--space-md);
+}
+
+.update-notes ul {
+  padding-left: 18px;
+}
+
+.update-notes code {
+  font-family: var(--font-mono);
+  font-size: 12px;
 }
 
 .update-dialog .link {
