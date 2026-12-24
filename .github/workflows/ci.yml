@@ -2,14 +2,13 @@ name: CI & Release Build
 
 on:
   push:
-    branches: [main]
     tags: ["v*"]
-  pull_request:
+  workflow_dispatch:
 
 jobs:
   rust-core:
     name: Rust Core Tests (proto, client-core, client-ffi, win-agent)
-    runs-on: macos-15
+    runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
       - name: Design tokens up to date
