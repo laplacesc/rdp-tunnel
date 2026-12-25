@@ -100,12 +100,17 @@ jobs:
           [ "$tauri_version" = "$version" ] || { echo "::error::apps/windows/src-tauri/Cargo.toml version $tauri_version != $version"; exit 1; }
           win=artifacts/win-agent-binaries
           mkdir release
-          cp artifacts/rdp-tunnel-macos-app/* release/
-          cp "$win/apps/windows/src-tauri/target/release/rdp-tunnel-windows.exe" release/
-          cp "$win/target/x86_64-pc-windows-msvc/release/win-agent.exe" release/
-          zip -j release/rdp-tunnel-windows-x64.zip release/rdp-tunnel-windows.exe
-          zip -j release/win-agent-windows-x64.zip release/win-agent.exe
-          zip -j release/win-agent-windows-arm64.zip "$win/target/aarch64-pc-windows-msvc/release/win-agent.exe"
+          mac=artifacts/rdp-tunnel-macos-app/RdpTunnelDesktop-macos-arm64
+          app="$win/apps/windows/src-tauri/target/release/rdp-tunnel-windows.exe"
+          v="${TAG#v}"
+          cp "$mac.dmg" "release/rdp-tunnel_${v}_darwin_arm64.dmg"
+          cp "$mac.zip" "release/rdp-tunnel_${v}_darwin_arm64.zip"
+          cp "$app" "release/rdp-tunnel_${v}_windows_amd64.exe"
+          zip -j "release/rdp-tunnel_${v}_windows_amd64.zip" "$app" LICENSE README.md
+          zip -j "release/win-agent_${v}_windows_amd64.zip" "$win/target/x86_64-pc-windows-msvc/release/win-agent.exe" LICENSE README.md
+          zip -j "release/win-agent_${v}_windows_arm64.zip" "$win/target/aarch64-pc-windows-msvc/release/win-agent.exe" LICENSE README.md
+          # Controllers up to v1.3.1 update from these exact names plus SHA256SUMS.txt.
+          cp "$mac.zip" "$app" release/
           (cd release && sha256sum -- * > SHA256SUMS.txt)
       - name: Create release
         run: |

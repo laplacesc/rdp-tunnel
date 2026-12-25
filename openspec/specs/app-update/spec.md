@@ -94,7 +94,7 @@ The update dialog SHALL show the title "发现新版本 v<new>", the current ver
 
 #### Scenario: Platform asset
 - **WHEN** a macOS arm64 controller downloads v1.2.0
-- **THEN** it fetches `RdpTunnelDesktop-macos-arm64.zip`, and a Windows x64 controller fetches `rdp-tunnel-windows.exe`
+- **THEN** it fetches `rdp-tunnel_1.2.0_darwin_arm64.zip`, and a Windows x64 controller fetches `rdp-tunnel_1.2.0_windows_amd64.exe`
 
 ### Requirement: Install and relaunch
 After a verified download the controller SHALL disconnect all tunnels, replace its own application files with the new version, and relaunch the new version, which SHALL restore the user's hosts, rules, credentials and UI preferences. If replacement fails, the previous version SHALL remain intact and runnable and the dialog SHALL show the reason, including a link to download manually.

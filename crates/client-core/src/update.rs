@@ -15,11 +15,11 @@ const SUMS_NAME: &str = "SHA256SUMS.txt";
 const PROGRESS_STEP: u64 = 256 * 1024;
 const RETRY_DELAY: Duration = Duration::from_millis(if cfg!(test) { 0 } else { 1500 });
 
-/// Release asset this build installs from; `None` on platforms without a self-updating controller.
-pub const PLATFORM_ASSET: Option<&str> = if cfg!(target_os = "macos") {
-    Some("RdpTunnelDesktop-macos-arm64.zip")
+/// Suffix of the release asset this build installs from; `None` on platforms without a self-updating controller.
+const PLATFORM_SUFFIX: Option<&str> = if cfg!(target_os = "macos") {
+    Some("darwin_arm64.zip")
 } else if cfg!(target_os = "windows") {
-    Some("rdp-tunnel-windows.exe")
+    Some("windows_amd64.exe")
 } else {
     None
 };
@@ -102,7 +102,7 @@ struct GhAsset {
 }
 
 /// `Ok(None)` when the release is not newer than `current`.
-fn parse_release(json: &str, current: &str, asset: &str) -> Result<Option<ReleaseInfo>, UpdateError> {
+fn parse_release(json: &str, current: &str, suffix: &str) -> Result<Option<ReleaseInfo>, UpdateError> {
     let rel: GhRelease =
         serde_json::from_str(json).map_err(|e| UpdateError::Network(format!("bad release JSON: {e}")))?;
     let (Some(latest), Some(cur)) = (parse_version(&rel.tag_name), parse_version(current)) else {
@@ -111,13 +111,15 @@ fn parse_release(json: &str, current: &str, asset: &str) -> Result<Option<Releas
     if rel.draft || rel.prerelease || latest <= cur {
         return Ok(None);
     }
+    let version = format!("{}.{}.{}", latest.0, latest.1, latest.2);
+    let asset = format!("rdp-tunnel_{version}_{suffix}");
     let find = |name: &str| rel.assets.iter().find(|a| a.name == name);
-    let (Some(bin), Some(sums)) = (find(asset), find(SUMS_NAME)) else {
-        return Err(UpdateError::AssetMissing(asset.to_string()));
+    let (Some(bin), Some(sums)) = (find(&asset), find(SUMS_NAME)) else {
+        return Err(UpdateError::AssetMissing(asset));
     };
     let notes = rel.body.unwrap_or_default().replace("\r\n", "\n").trim().to_string();
     Ok(Some(ReleaseInfo {
-        version: format!("{}.{}.{}", latest.0, latest.1, latest.2),
+        version,
         published_at: rel.published_at.unwrap_or_default(),
         notes,
         html_url: rel.html_url,
@@ -181,7 +183,7 @@ fn latest_url() -> String {
 
 /// Blocking. `Ok(None)` = running the latest stable version.
 pub fn check_latest() -> Result<Option<ReleaseInfo>, UpdateError> {
-    let asset = PLATFORM_ASSET.ok_or_else(|| UpdateError::AssetMissing("platform build".into()))?;
+    let suffix = PLATFORM_SUFFIX.ok_or_else(|| UpdateError::AssetMissing("platform build".into()))?;
     let agent = agent(Some(Duration::from_secs(15)));
     let json = retry_network(|| {
         get(&agent, &latest_url())?
@@ -189,7 +191,7 @@ pub fn check_latest() -> Result<Option<ReleaseInfo>, UpdateError> {
             .read_to_string()
             .map_err(|e| UpdateError::Network(e.to_string()))
     })?;
-    parse_release(&json, current_version(), asset)
+    parse_release(&json, current_version(), suffix)
 }
 
 /// Hash for `name` in `sha256sum` output (`<hex>  <name>` or `<hex> *<name>`).
@@ -289,7 +291,7 @@ mod tests {
         "published_at": "2026-12-20T08:00:00Z", "prerelease": false, "draft": false,
         "body": "# v1.2.0 — 2026-12-20\r\n\r\n## 修复\r\n- Fix log scrolling\r\n\r\n## 贡献者\r\n@laplacesc\r\n",
         "assets": [
-          {"name": "rdp-tunnel-windows.exe", "browser_download_url": "https://x/exe", "size": 3},
+          {"name": "rdp-tunnel_1.2.0_windows_amd64.exe", "browser_download_url": "https://x/exe", "size": 3},
           {"name": "SHA256SUMS.txt", "browser_download_url": "https://x/sums", "size": 100}
         ]
     }"##;
@@ -306,7 +308,7 @@ mod tests {
 
     #[test]
     fn release_newer_is_offered_with_trimmed_notes() {
-        let info = parse_release(RELEASE, "1.1.1", "rdp-tunnel-windows.exe").unwrap().unwrap();
+        let info = parse_release(RELEASE, "1.1.1", "windows_amd64.exe").unwrap().unwrap();
         assert_eq!(info.version, "1.2.0");
         assert_eq!(info.notes, "# v1.2.0 — 2026-12-20\n\n## 修复\n- Fix log scrolling\n\n## 贡献者\n@laplacesc");
         assert_eq!(info.asset_url, "https://x/exe");
@@ -315,17 +317,17 @@ mod tests {
 
     #[test]
     fn release_not_newer_or_prerelease_is_ignored() {
-        assert_eq!(parse_release(RELEASE, "1.2.0", "rdp-tunnel-windows.exe").unwrap(), None);
-        assert_eq!(parse_release(RELEASE, "1.10.0", "rdp-tunnel-windows.exe").unwrap(), None);
+        assert_eq!(parse_release(RELEASE, "1.2.0", "windows_amd64.exe").unwrap(), None);
+        assert_eq!(parse_release(RELEASE, "1.10.0", "windows_amd64.exe").unwrap(), None);
         let pre = RELEASE.replace(r#""prerelease": false"#, r#""prerelease": true"#);
-        assert_eq!(parse_release(&pre, "1.1.1", "rdp-tunnel-windows.exe").unwrap(), None);
+        assert_eq!(parse_release(&pre, "1.1.1", "windows_amd64.exe").unwrap(), None);
     }
 
     #[test]
     fn missing_platform_asset_is_an_error() {
         assert_eq!(
-            parse_release(RELEASE, "1.1.1", "RdpTunnelDesktop-macos-arm64.zip"),
-            Err(UpdateError::AssetMissing("RdpTunnelDesktop-macos-arm64.zip".into()))
+            parse_release(RELEASE, "1.1.1", "darwin_arm64.zip"),
+            Err(UpdateError::AssetMissing("rdp-tunnel_1.2.0_darwin_arm64.zip".into()))
         );
     }
 

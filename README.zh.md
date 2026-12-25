@@ -73,17 +73,18 @@ Windows 目标主机
 从[最新发布版本](https://github.com/laplacesc/rdp-tunnel/releases/latest)下载安装包，或用 GitHub CLI 下载并校验（macOS，Apple Silicon）：
 
 ```bash
-gh release download --repo laplacesc/rdp-tunnel -p RdpTunnelDesktop-macos-arm64.dmg -p SHA256SUMS.txt
+gh release download --repo laplacesc/rdp-tunnel -p 'rdp-tunnel_*_darwin_arm64.dmg' -p SHA256SUMS.txt
 shasum -a 256 --check --ignore-missing SHA256SUMS.txt
 ```
 
 | 文件 | 说明 |
 | --- | --- |
-| `RdpTunnelDesktop-macos-arm64.dmg` | macOS（Apple Silicon）安装镜像 |
-| `RdpTunnelDesktop-macos-arm64.zip` | macOS 应用压缩包 |
-| `rdp-tunnel-windows-x64.zip` / `rdp-tunnel-windows.exe` | Windows 控制端（x64） |
-| `win-agent-windows-x64.zip` / `win-agent.exe` | 被控端 win-agent（x64） |
-| `win-agent-windows-arm64.zip` | 被控端 win-agent（ARM64） |
+| `rdp-tunnel_<version>_darwin_arm64.dmg` | macOS（Apple Silicon）安装镜像 |
+| `rdp-tunnel_<version>_darwin_arm64.zip` | macOS 应用压缩包 |
+| `rdp-tunnel_<version>_windows_amd64.zip` / `.exe` | Windows 控制端（x64） |
+| `win-agent_<version>_windows_amd64.zip` | 被控端 win-agent（x64） |
+| `win-agent_<version>_windows_arm64.zip` | 被控端 win-agent（ARM64） |
+| `RdpTunnelDesktop-macos-arm64.zip` / `rdp-tunnel-windows.exe` | 与上面的文件内容相同，供 v1.3.1 及更早版本应用内更新 |
 | `SHA256SUMS.txt` | 以上文件的 SHA-256 校验值 |
 
 macOS 应用未经公证，首次打开时请右键选择“打开”。

@@ -73,17 +73,18 @@ Windows Target Host
 Download a package from the [latest release](https://github.com/laplacesc/rdp-tunnel/releases/latest), or fetch it with the GitHub CLI and verify the checksum (macOS, Apple Silicon):
 
 ```bash
-gh release download --repo laplacesc/rdp-tunnel -p RdpTunnelDesktop-macos-arm64.dmg -p SHA256SUMS.txt
+gh release download --repo laplacesc/rdp-tunnel -p 'rdp-tunnel_*_darwin_arm64.dmg' -p SHA256SUMS.txt
 shasum -a 256 --check --ignore-missing SHA256SUMS.txt
 ```
 
 | File | Description |
 | --- | --- |
-| `RdpTunnelDesktop-macos-arm64.dmg` | macOS (Apple Silicon) disk image |
-| `RdpTunnelDesktop-macos-arm64.zip` | macOS app archive |
-| `rdp-tunnel-windows-x64.zip` / `rdp-tunnel-windows.exe` | Windows client (x64) |
-| `win-agent-windows-x64.zip` / `win-agent.exe` | Target-side win-agent (x64) |
-| `win-agent-windows-arm64.zip` | Target-side win-agent (ARM64) |
+| `rdp-tunnel_<version>_darwin_arm64.dmg` | macOS (Apple Silicon) disk image |
+| `rdp-tunnel_<version>_darwin_arm64.zip` | macOS app archive |
+| `rdp-tunnel_<version>_windows_amd64.zip` / `.exe` | Windows client (x64) |
+| `win-agent_<version>_windows_amd64.zip` | Target-side win-agent (x64) |
+| `win-agent_<version>_windows_arm64.zip` | Target-side win-agent (ARM64) |
+| `RdpTunnelDesktop-macos-arm64.zip` / `rdp-tunnel-windows.exe` | Same files as above, for in-app updates from v1.3.1 and earlier |
 | `SHA256SUMS.txt` | SHA-256 checksums of the files above |
 
 The macOS app is not notarized; right-click it and choose "Open" the first time.
