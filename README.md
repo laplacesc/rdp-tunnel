@@ -84,7 +84,6 @@ shasum -a 256 --check --ignore-missing SHA256SUMS.txt
 | `rdp-tunnel_<version>_windows_amd64.zip` / `.exe` | Windows client (x64) |
 | `win-agent_<version>_windows_amd64.zip` | Target-side win-agent (x64) |
 | `win-agent_<version>_windows_arm64.zip` | Target-side win-agent (ARM64) |
-| `RdpTunnelDesktop-macos-arm64.zip` / `rdp-tunnel-windows.exe` | Same files as above, for in-app updates from v1.3.1 and earlier |
 | `SHA256SUMS.txt` | SHA-256 checksums of the files above |
 
 The macOS app is not notarized; right-click it and choose "Open" the first time.

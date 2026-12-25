@@ -109,8 +109,6 @@ jobs:
           zip -j "release/rdp-tunnel_${v}_windows_amd64.zip" "$app" LICENSE README.md
           zip -j "release/win-agent_${v}_windows_amd64.zip" "$win/target/x86_64-pc-windows-msvc/release/win-agent.exe" LICENSE README.md
           zip -j "release/win-agent_${v}_windows_arm64.zip" "$win/target/aarch64-pc-windows-msvc/release/win-agent.exe" LICENSE README.md
-          # Controllers up to v1.3.1 update from these exact names plus SHA256SUMS.txt.
-          cp "$mac.zip" "$app" release/
           (cd release && sha256sum -- * > SHA256SUMS.txt)
       - name: Create release
         run: |

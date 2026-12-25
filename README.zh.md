@@ -84,7 +84,6 @@ shasum -a 256 --check --ignore-missing SHA256SUMS.txt
 | `rdp-tunnel_<version>_windows_amd64.zip` / `.exe` | Windows 控制端（x64） |
 | `win-agent_<version>_windows_amd64.zip` | 被控端 win-agent（x64） |
 | `win-agent_<version>_windows_arm64.zip` | 被控端 win-agent（ARM64） |
-| `RdpTunnelDesktop-macos-arm64.zip` / `rdp-tunnel-windows.exe` | 与上面的文件内容相同，供 v1.3.1 及更早版本应用内更新 |
 | `SHA256SUMS.txt` | 以上文件的 SHA-256 校验值 |
 
 macOS 应用未经公证，首次打开时请右键选择“打开”。
