@@ -106,13 +106,9 @@ jobs:
           cp "$mac.dmg" "release/rdp-tunnel_${v}_darwin_arm64.dmg"
           cp "$mac.zip" "release/rdp-tunnel_${v}_darwin_arm64.zip"
           cp "$app" "release/rdp-tunnel_${v}_windows_amd64.exe"
-          zip -j "release/rdp-tunnel_${v}_windows_amd64.zip" "$app"
-          zip -j "release/win-agent_${v}_windows_amd64.zip" "$win/target/x86_64-pc-windows-msvc/release/win-agent.exe"
-          zip -j "release/win-agent_${v}_windows_arm64.zip" "$win/target/aarch64-pc-windows-msvc/release/win-agent.exe"
-          # No -j: the READMEs reference their images by relative path.
-          for z in release/*_windows_*.zip; do
-            zip -r "$z" LICENSE README.md README.zh.md design/app-icon.svg design/screenshots
-          done
+          zip -j "release/rdp-tunnel_${v}_windows_amd64.zip" "$app" LICENSE
+          zip -j "release/win-agent_${v}_windows_amd64.zip" "$win/target/x86_64-pc-windows-msvc/release/win-agent.exe" LICENSE
+          zip -j "release/win-agent_${v}_windows_arm64.zip" "$win/target/aarch64-pc-windows-msvc/release/win-agent.exe" LICENSE
           (cd release && sha256sum -- * > "rdp-tunnel_${v}_checksums.txt")
       - name: Create release
         run: |
