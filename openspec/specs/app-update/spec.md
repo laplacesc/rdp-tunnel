@@ -82,14 +82,14 @@ The update dialog SHALL show the title "发现新版本 v<new>", the current ver
 - **THEN** the notes area scrolls inside the dialog and the buttons stay visible
 
 ### Requirement: In-app download with verified integrity
-"下载并更新" SHALL download the release asset for the running platform and show a progress bar with downloaded and total size and a "取消" button. Before installing, the file's SHA-256 SHALL match its entry in the same release's `SHA256SUMS.txt`. A missing asset, missing checksum entry, mismatch, or interrupted download SHALL abort the update, delete the partial file, keep the running version, and show the reason in the dialog.
+"下载并更新" SHALL download the release asset for the running platform and show a progress bar with downloaded and total size and a "取消" button. Before installing, the file's SHA-256 SHALL match its entry in the same release's `rdp-tunnel_<version>_checksums.txt`. A missing asset, missing checksum entry, mismatch, or interrupted download SHALL abort the update, delete the partial file, keep the running version, and show the reason in the dialog.
 
 #### Scenario: Progress and cancel
 - **WHEN** the download is at 12.4 MB of 20.0 MB and the user clicks "取消"
 - **THEN** the download stops, the partial file is deleted, and the dialog returns to its "稍后再说" / "下载并更新" state
 
 #### Scenario: Checksum mismatch
-- **WHEN** the downloaded file's SHA-256 differs from `SHA256SUMS.txt`
+- **WHEN** the downloaded file's SHA-256 differs from `rdp-tunnel_<version>_checksums.txt`
 - **THEN** nothing is installed and the dialog shows "校验失败，未安装更新"
 
 #### Scenario: Platform asset

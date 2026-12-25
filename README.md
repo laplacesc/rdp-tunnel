@@ -73,8 +73,8 @@ Windows Target Host
 Download a package from the [latest release](https://github.com/laplacesc/rdp-tunnel/releases/latest), or fetch it with the GitHub CLI and verify the checksum (macOS, Apple Silicon):
 
 ```bash
-gh release download --repo laplacesc/rdp-tunnel -p 'rdp-tunnel_*_darwin_arm64.dmg' -p SHA256SUMS.txt
-shasum -a 256 --check --ignore-missing SHA256SUMS.txt
+gh release download --repo laplacesc/rdp-tunnel -p 'rdp-tunnel_*_darwin_arm64.dmg' -p 'rdp-tunnel_*_checksums.txt'
+shasum -a 256 --check --ignore-missing rdp-tunnel_*_checksums.txt
 ```
 
 | File | Description |
@@ -84,7 +84,7 @@ shasum -a 256 --check --ignore-missing SHA256SUMS.txt
 | `rdp-tunnel_<version>_windows_amd64.zip` / `.exe` | Windows client (x64) |
 | `win-agent_<version>_windows_amd64.zip` | Target-side win-agent (x64) |
 | `win-agent_<version>_windows_arm64.zip` | Target-side win-agent (ARM64) |
-| `SHA256SUMS.txt` | SHA-256 checksums of the files above |
+| `rdp-tunnel_<version>_checksums.txt` | SHA-256 checksums of the files above |
 
 The macOS app is not notarized; right-click it and choose "Open" the first time.
 
@@ -148,7 +148,7 @@ allow_all = false
 
 ## Publish a Release
 
-Bump the version everywhere (`Cargo.toml`, `apps/windows/package.json`, `apps/windows/src-tauri/Cargo.toml`, `apps/windows/src-tauri/tauri.conf.json`, `scripts/build-macos-app.sh`, plus both `Cargo.lock` files and `package-lock.json`), write `docs/releases/<tag>.md`, push to `main`, then push the tag. CI builds every macOS and Windows package, writes `SHA256SUMS.txt`, and creates the GitHub Release:
+Bump the version everywhere (`Cargo.toml`, `apps/windows/package.json`, `apps/windows/src-tauri/Cargo.toml`, `apps/windows/src-tauri/tauri.conf.json`, `scripts/build-macos-app.sh`, plus both `Cargo.lock` files and `package-lock.json`), write `docs/releases/<tag>.md`, push to `main`, then push the tag. CI builds every macOS and Windows package, writes `rdp-tunnel_<version>_checksums.txt`, and creates the GitHub Release:
 ```bash
 # docs/releases/v1.0.3.md: starts with a "##" section; the Release title is "<tag> — <publish date>", the whole file becomes the notes
 node scripts/check-release-notes.mjs v1.0.3

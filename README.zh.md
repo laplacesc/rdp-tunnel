@@ -73,8 +73,8 @@ Windows 目标主机
 从[最新发布版本](https://github.com/laplacesc/rdp-tunnel/releases/latest)下载安装包，或用 GitHub CLI 下载并校验（macOS，Apple Silicon）：
 
 ```bash
-gh release download --repo laplacesc/rdp-tunnel -p 'rdp-tunnel_*_darwin_arm64.dmg' -p SHA256SUMS.txt
-shasum -a 256 --check --ignore-missing SHA256SUMS.txt
+gh release download --repo laplacesc/rdp-tunnel -p 'rdp-tunnel_*_darwin_arm64.dmg' -p 'rdp-tunnel_*_checksums.txt'
+shasum -a 256 --check --ignore-missing rdp-tunnel_*_checksums.txt
 ```
 
 | 文件 | 说明 |
@@ -84,7 +84,7 @@ shasum -a 256 --check --ignore-missing SHA256SUMS.txt
 | `rdp-tunnel_<version>_windows_amd64.zip` / `.exe` | Windows 控制端（x64） |
 | `win-agent_<version>_windows_amd64.zip` | 被控端 win-agent（x64） |
 | `win-agent_<version>_windows_arm64.zip` | 被控端 win-agent（ARM64） |
-| `SHA256SUMS.txt` | 以上文件的 SHA-256 校验值 |
+| `rdp-tunnel_<version>_checksums.txt` | 以上文件的 SHA-256 校验值 |
 
 macOS 应用未经公证，首次打开时请右键选择“打开”。
 
@@ -148,7 +148,7 @@ allow_all = false
 
 ## 发布新版本
 
-把各处版本号改成新版本（`Cargo.toml`、`apps/windows/package.json`、`apps/windows/src-tauri/Cargo.toml`、`apps/windows/src-tauri/tauri.conf.json`、`scripts/build-macos-app.sh`，以及两个 `Cargo.lock` 和 `package-lock.json`），编写 `docs/releases/<tag>.md`，推送到 `main` 后再推送 tag。CI 会构建 macOS 与 Windows 全部安装包，生成 `SHA256SUMS.txt` 并创建 GitHub Release：
+把各处版本号改成新版本（`Cargo.toml`、`apps/windows/package.json`、`apps/windows/src-tauri/Cargo.toml`、`apps/windows/src-tauri/tauri.conf.json`、`scripts/build-macos-app.sh`，以及两个 `Cargo.lock` 和 `package-lock.json`），编写 `docs/releases/<tag>.md`，推送到 `main` 后再推送 tag。CI 会构建 macOS 与 Windows 全部安装包，生成 `rdp-tunnel_<version>_checksums.txt` 并创建 GitHub Release：
 ```bash
 # docs/releases/v1.0.3.md：正文从二级标题开始，整个文件作为发布说明；Release 标题自动写成 “<tag> — <发布日期>”
 node scripts/check-release-notes.mjs v1.0.3

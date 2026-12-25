@@ -109,7 +109,7 @@ jobs:
           zip -j "release/rdp-tunnel_${v}_windows_amd64.zip" "$app" LICENSE README.md
           zip -j "release/win-agent_${v}_windows_amd64.zip" "$win/target/x86_64-pc-windows-msvc/release/win-agent.exe" LICENSE README.md
           zip -j "release/win-agent_${v}_windows_arm64.zip" "$win/target/aarch64-pc-windows-msvc/release/win-agent.exe" LICENSE README.md
-          (cd release && sha256sum -- * > SHA256SUMS.txt)
+          (cd release && sha256sum -- * > "rdp-tunnel_${v}_checksums.txt")
       - name: Create release
         run: |
           set -euo pipefail

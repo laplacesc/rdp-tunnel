@@ -230,6 +230,6 @@ final class Updater: ObservableObject {
         assetName: "rdp-tunnel_1.4.0_darwin_arm64.zip",
         assetUrl: "https://example.invalid/rdp-tunnel_1.4.0_darwin_arm64.zip",
         assetSize: 20 * 1_048_576,
-        sumsUrl: "https://example.invalid/SHA256SUMS.txt"
+        sumsUrl: "https://example.invalid/rdp-tunnel_1.4.0_checksums.txt"
     )
 }

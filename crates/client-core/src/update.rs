@@ -1,5 +1,5 @@
 //! Controller self-update: find the newest stable GitHub release, download the platform asset and
-//! verify it against the release's `SHA256SUMS.txt`. Installing (swapping files, relaunching) is
+//! verify it against the release's `rdp-tunnel_<version>_checksums.txt`. Installing (swapping files, relaunching) is
 //! platform-specific and lives in each controller.
 
 use serde::{Deserialize, Serialize};
@@ -11,7 +11,6 @@ use std::sync::atomic::{AtomicBool, Ordering};
 use std::time::Duration;
 
 const LATEST_URL: &str = "https://api.github.com/repos/laplacesc/rdp-tunnel/releases/latest";
-const SUMS_NAME: &str = "SHA256SUMS.txt";
 const PROGRESS_STEP: u64 = 256 * 1024;
 const RETRY_DELAY: Duration = Duration::from_millis(if cfg!(test) { 0 } else { 1500 });
 
@@ -114,7 +113,7 @@ fn parse_release(json: &str, current: &str, suffix: &str) -> Result<Option<Relea
     let version = format!("{}.{}.{}", latest.0, latest.1, latest.2);
     let asset = format!("rdp-tunnel_{version}_{suffix}");
     let find = |name: &str| rel.assets.iter().find(|a| a.name == name);
-    let (Some(bin), Some(sums)) = (find(&asset), find(SUMS_NAME)) else {
+    let (Some(bin), Some(sums)) = (find(&asset), find(&format!("rdp-tunnel_{version}_checksums.txt"))) else {
         return Err(UpdateError::AssetMissing(asset));
     };
     let notes = rel.body.unwrap_or_default().replace("\r\n", "\n").trim().to_string();
@@ -292,7 +291,7 @@ mod tests {
         "body": "# v1.2.0 — 2026-12-20\r\n\r\n## 修复\r\n- Fix log scrolling\r\n\r\n## 贡献者\r\n@laplacesc\r\n",
         "assets": [
           {"name": "rdp-tunnel_1.2.0_windows_amd64.exe", "browser_download_url": "https://x/exe", "size": 3},
-          {"name": "SHA256SUMS.txt", "browser_download_url": "https://x/sums", "size": 100}
+          {"name": "rdp-tunnel_1.2.0_checksums.txt", "browser_download_url": "https://x/sums", "size": 100}
         ]
     }"##;
 

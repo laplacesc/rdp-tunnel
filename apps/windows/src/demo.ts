@@ -121,7 +121,7 @@ const demoRelease: ReleaseInfo = {
   asset_name: "rdp-tunnel_1.4.0_windows_amd64.exe",
   asset_url: "https://example.invalid/rdp-tunnel_1.4.0_windows_amd64.exe",
   asset_size: 20 * 1048576,
-  sums_url: "https://example.invalid/SHA256SUMS.txt",
+  sums_url: "https://example.invalid/rdp-tunnel_1.4.0_checksums.txt",
 };
 
 const sleep = (ms: number) => new Promise((r) => setTimeout(r, ms));
