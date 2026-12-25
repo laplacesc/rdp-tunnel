@@ -115,8 +115,8 @@ jobs:
       - name: Create release
         run: |
           set -euo pipefail
-          title="$(node scripts/check-release-notes.mjs "$TAG")"
+          node scripts/check-release-notes.mjs "$TAG"
           # v1.2.3-<suffix> tags publish as prereleases and never become "Latest".
           prerelease=()
           [[ "$TAG" == *-* ]] && prerelease=(--prerelease)
-          gh release create "$TAG" --verify-tag "${prerelease[@]}" --title "$title" --notes-file "docs/releases/$TAG.md" release/*
+          gh release create "$TAG" --verify-tag "${prerelease[@]}" --title "$TAG" --notes-file "docs/releases/$TAG.md" release/*
