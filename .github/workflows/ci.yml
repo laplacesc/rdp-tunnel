@@ -119,4 +119,4 @@ jobs:
           # v1.2.3-<suffix> tags publish as prereleases and never become "Latest".
           prerelease=()
           [[ "$TAG" == *-* ]] && prerelease=(--prerelease)
-          gh release create "$TAG" --verify-tag "${prerelease[@]}" --title "$TAG" --notes-file "docs/releases/$TAG.md" release/*
+          gh release create "$TAG" --verify-tag "${prerelease[@]}" --title "$TAG — $(TZ=Asia/Shanghai date +%F)" --notes-file "docs/releases/$TAG.md" release/*

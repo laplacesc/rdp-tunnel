@@ -151,7 +151,7 @@ allow_all = false
 
 Bump the version everywhere (`Cargo.toml`, `apps/windows/package.json`, `apps/windows/src-tauri/Cargo.toml`, `apps/windows/src-tauri/tauri.conf.json`, `scripts/build-macos-app.sh`, plus both `Cargo.lock` files and `package-lock.json`), write `docs/releases/<tag>.md`, push to `main`, then push the tag. CI builds every macOS and Windows package, writes `SHA256SUMS.txt`, and creates the GitHub Release:
 ```bash
-# docs/releases/v1.0.3.md: starts with a "##" section; the tag becomes the Release title, the whole file becomes the notes
+# docs/releases/v1.0.3.md: starts with a "##" section; the Release title is "<tag> — <publish date>", the whole file becomes the notes
 node scripts/check-release-notes.mjs v1.0.3
 git tag v1.0.3
 git push origin v1.0.3

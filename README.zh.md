@@ -151,7 +151,7 @@ allow_all = false
 
 把各处版本号改成新版本（`Cargo.toml`、`apps/windows/package.json`、`apps/windows/src-tauri/Cargo.toml`、`apps/windows/src-tauri/tauri.conf.json`、`scripts/build-macos-app.sh`，以及两个 `Cargo.lock` 和 `package-lock.json`），编写 `docs/releases/<tag>.md`，推送到 `main` 后再推送 tag。CI 会构建 macOS 与 Windows 全部安装包，生成 `SHA256SUMS.txt` 并创建 GitHub Release：
 ```bash
-# docs/releases/v1.0.3.md：正文从二级标题开始，整个文件作为发布说明；Release 标题就是 tag
+# docs/releases/v1.0.3.md：正文从二级标题开始，整个文件作为发布说明；Release 标题自动写成 “<tag> — <发布日期>”
 node scripts/check-release-notes.mjs v1.0.3
 git tag v1.0.3
 git push origin v1.0.3
