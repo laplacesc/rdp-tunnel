@@ -33,6 +33,7 @@ jobs:
         working-directory: dist
         run: |
           ditto -c -k --keepParent RdpTunnelDesktop.app RdpTunnelDesktop-macos-arm64.zip
+          zip -qj RdpTunnelDesktop-macos-arm64.zip "$GITHUB_WORKSPACE/LICENSE"
           mkdir dmg && cp -R RdpTunnelDesktop.app dmg/ && ln -s /Applications dmg/Applications
           hdiutil create -volname "RDP Tunnel Desktop" -srcfolder dmg -format UDZO RdpTunnelDesktop-macos-arm64.dmg
       - uses: actions/upload-artifact@v4
