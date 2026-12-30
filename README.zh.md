@@ -53,19 +53,26 @@
 
 ### 架构
 
-```
-macOS (SwiftUI + UniFFI) / Windows (Tauri 2)
-  └─ crates/client-core
-       ├─ 本地 TCP 转发器 + RFC 1928 SOCKS5 代理
-       ├─ crates/proto（rdptun v1 二进制多路复用、信用额度流控、心跳）
-       └─ Headless IronRDP（TLS/NLA/CredSSP、SuppressOutput、rdptun SVC）
-            │
-            │ TCP :3389（标准 RDP）
-            ▼
-Windows 目标主机
-  └─ win-agent.exe (WTSVirtualChannelOpenEx("rdptun"))
-       ├─ 出口策略校验（agent.toml 的 CIDR/域名/端口白名单，默认拒绝回环/元数据地址）
-       └─ 异步 TCP 拨号 → 内网服务
+```mermaid
+flowchart TD
+    subgraph client["macOS (SwiftUI + UniFFI) / Windows (Tauri 2)"]
+        subgraph core["crates/client-core"]
+            forward["本地 TCP 转发器 + RFC 1928 SOCKS5 代理"]
+            proto["crates/proto<br/>rdptun v1 二进制多路复用、信用额度流控、心跳"]
+            rdp["Headless IronRDP<br/>TLS/NLA/CredSSP、SuppressOutput、rdptun SVC"]
+            forward --> proto --> rdp
+        end
+    end
+    subgraph host["Windows 目标主机"]
+        subgraph agent["win-agent.exe"]
+            channel["WTSVirtualChannelOpenEx(#quot;rdptun#quot;)"]
+            policy["出口策略校验<br/>agent.toml 的 CIDR/域名/端口白名单，默认拒绝回环/元数据地址"]
+            dialer["异步 TCP 拨号"]
+            channel --> policy --> dialer
+        end
+    end
+    rdp -->|"TCP :3389（标准 RDP）"| channel
+    dialer --> intranet["内网服务"]
 ```
 
 ## 安装

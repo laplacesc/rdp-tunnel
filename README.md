@@ -53,19 +53,26 @@ Built on pure-Rust [IronRDP](https://github.com/Devolutions/IronRDP) (`ironrdp-c
 
 ### Architecture
 
-```
-macOS (SwiftUI + UniFFI) / Windows (Tauri 2)
-  └─ crates/client-core
-       ├─ Local TCP forwarders + RFC 1928 SOCKS5 proxy
-       ├─ crates/proto (rdptun v1 binary mux, credit flow control, heartbeat)
-       └─ Headless IronRDP (TLS/NLA/CredSSP, SuppressOutput, rdptun SVC)
-            │
-            │ TCP :3389 (standard RDP)
-            ▼
-Windows Target Host
-  └─ win-agent.exe (WTSVirtualChannelOpenEx("rdptun"))
-       ├─ Egress policy enforcement (agent.toml CIDR/domain/port allowlist, loopback/metadata denied)
-       └─ Async TCP dialer → Intranet services
+```mermaid
+flowchart TD
+    subgraph client["macOS (SwiftUI + UniFFI) / Windows (Tauri 2)"]
+        subgraph core["crates/client-core"]
+            forward["Local TCP forwarders + RFC 1928 SOCKS5 proxy"]
+            proto["crates/proto<br/>rdptun v1 binary mux, credit flow control, heartbeat"]
+            rdp["Headless IronRDP<br/>TLS/NLA/CredSSP, SuppressOutput, rdptun SVC"]
+            forward --> proto --> rdp
+        end
+    end
+    subgraph host["Windows Target Host"]
+        subgraph agent["win-agent.exe"]
+            channel["WTSVirtualChannelOpenEx(#quot;rdptun#quot;)"]
+            policy["Egress policy enforcement<br/>agent.toml CIDR/domain/port allowlist, loopback/metadata denied"]
+            dialer["Async TCP dialer"]
+            channel --> policy --> dialer
+        end
+    end
+    rdp -->|"TCP :3389 (standard RDP)"| channel
+    dialer --> intranet["Intranet services"]
 ```
 
 ## Install
