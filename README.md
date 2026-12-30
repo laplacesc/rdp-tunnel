@@ -66,9 +66,10 @@ flowchart TD
     subgraph host["Windows Target Host"]
         subgraph agent["win-agent.exe"]
             channel["WTSVirtualChannelOpenEx(#quot;rdptun#quot;)"]
-            policy["Egress policy enforcement<br/>agent.toml CIDR/domain/port allowlist, loopback/metadata denied"]
-            dialer["Async TCP dialer"]
-            channel --> policy --> dialer
+            demux["crates/proto<br/>rdptun v1 demux"]
+            policy["Egress policy enforcement<br/>agent.toml CIDR/domain/port allowlist, loopback/metadata denied by default"]
+            dialer["Async TCP dialer<br/>re-checks IPs after DNS resolution"]
+            channel --> demux --> policy --> dialer
         end
     end
     rdp -->|"TCP :3389 (standard RDP)"| channel

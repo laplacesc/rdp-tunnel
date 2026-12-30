@@ -66,9 +66,10 @@ flowchart TD
     subgraph host["Windows 目标主机"]
         subgraph agent["win-agent.exe"]
             channel["WTSVirtualChannelOpenEx(#quot;rdptun#quot;)"]
+            demux["crates/proto<br/>rdptun v1 解复用"]
             policy["出口策略校验<br/>agent.toml 的 CIDR/域名/端口白名单，默认拒绝回环/元数据地址"]
-            dialer["异步 TCP 拨号"]
-            channel --> policy --> dialer
+            dialer["异步 TCP 拨号<br/>DNS 解析后再次校验 IP"]
+            channel --> demux --> policy --> dialer
         end
     end
     rdp -->|"TCP :3389（标准 RDP）"| channel
